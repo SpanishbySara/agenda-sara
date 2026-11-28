@@ -396,3 +396,11 @@ td small.sincon{color:var(--terracota)}
 .porprof .nsel{color:var(--oliva);font-weight:600}
 .porprof ul{list-style:none;margin:8px 0 2px;padding:0;display:flex;flex-direction:column;gap:6px}
 .elegidos{margin:0 0 10px;font-size:.88rem}
+table.compacta{min-width:760px}
+table.compacta td{padding:9px 12px}
+table.compacta td small{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
+table.compacta .acciones{white-space:nowrap;text-align:right}
+table.compacta .acciones .link{margin-left:12px}
+.pill.mini{font-size:.66rem;padding:1px 7px}
+.aviso-t{color:var(--terracota)}
+.seg .cuenta{font-size:.72rem;opacity:.75;margin-left:2px}

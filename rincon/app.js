@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-28v";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-28v";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-28v";
+export const VERSION = "2026-11-28w";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-28w";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-28w";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -638,8 +638,8 @@ function tarjetaPropuesta(pr, guardada){
 }
 let propuestasVista = new Map();
 function propuestasGuardadas(){
-  const porId = new Map(alumnadoCoord().map(a => [a.id, perfilMatch(a)]));
-  return (S.rincon.propuestas || []).filter(p => p.estado === "guardada").map(p => {
+  const porId = new Map(alumnadoIrene().map(a => [a.id, perfilMatch(a)])), ocupados = enGrupo();
+  return (S.rincon.propuestas || []).filter(p => p.estado === "guardada" && !p.miembros.some(id => ocupados.has(id))).map(p => {
     const ms = p.miembros.map(id => porId.get(id)).filter(Boolean);
     if (ms.length !== p.miembros.length) return null;
     return { clave: p.clave, miembros: ms, ...(ms.length === 2 ? puntuarPareja(ms[0], ms[1]) : puntuarGrupo(ms)) };
@@ -701,19 +701,31 @@ function tarjetaGrupo(g){
     ${puedeEscribir() && g.estado !== "finalizado" ? `<div class="packacts">${g.estado === "prueba" ? `<button class="btn sm primary oliva" type="button" data-gconfirmar="${g.id}">Confirmar como fija</button>` : ""}<button class="link danger-l" type="button" data-gdisolver="${g.id}">Disolver</button></div>` : ""}
   </article>`;
 }
+let gFiltro = "todos";
 function vGrupos(){
   const guard = propuestasGuardadas();
   for (const x of guard) propuestasVista.set(x.clave, x);
   const g = S.rincon.grupos || [], prueba = g.filter(x => x.estado === "prueba"), fijos = g.filter(x => x.estado === "activo"), fin = g.filter(x => x.estado === "finalizado");
-  const col = (t, n, html, vacio) => `<section class="section col-grupos"><header><h2>${t}</h2><span class="muted" style="font-size:.8rem">${n}</span></header>${n ? `<div class="pila">${html}</div>` : `<p class="empty">${vacio}</p>`}</section>`;
+  const al = new Map(alumnadoIrene().map(a => [a.id, a]));
+  const nombresDe = x => nombresY((x.miembros || []).filter(m => !m.hasta || x.estado === "finalizado").map(m => al.get(m.alumnoId)).filter(Boolean).map(nombreCompleto));
+  const desde = x => fechaCorta((x.miembros || [])[0]?.desde || hoyK());
+  const filaGrupo = x => `<tr class="static"><td><span class="pill ${x.estado === "prueba" ? "warn" : x.estado === "activo" ? "ok" : "mute"}">${x.estado === "prueba" ? "En prueba" : x.estado === "activo" ? "Fijo" : "Disuelto"}</span></td>
+    <td><b>${esc(x.nombre)}</b>${nombresDe(x) && nombresDe(x) !== x.nombre ? `<small>${esc(nombresDe(x))}</small>` : ""}</td><td>${tipoGrupo(x)}</td><td>${esc(nombreProf(x.profesorId))}</td><td><small>${x.horario ? esc(x.horario) + "<br>" : ""}desde ${desde(x)}</small></td>
+    <td class="acciones">${puedeEscribir() && x.estado !== "finalizado" ? `${x.estado === "prueba" ? `<button class="link" type="button" data-gconfirmar="${x.id}">Confirmar fijo</button>` : ""}<button class="link danger-l" type="button" data-gdisolver="${x.id}">Disolver</button>` : ""}</td></tr>`;
+  const filaProp = x => { const [cls, txt] = COMPAT[x.compatibilidad]; const profs = [...new Set(x.miembros.map(m => m.profesorId ? nombreProf(m.profesorId) : "sin profesora"))];
+    return `<tr class="static"><td><span class="pill mute">Propuesta</span></td>
+    <td><b>${esc(nombresY(x.miembros.map(m => m.nombre)))}</b><small title="${esc([...x.motivos.map(t => "✓ " + t), ...x.avisos.map(t => "! " + t)].join("\n"))}"><span class="pill ${cls} mini">${txt.replace("Compatibilidad ", "").replace(" compatibilidad", "")}</span> ${x.puntos}/100${x.avisos.length ? ` · <span class="aviso-t">${esc(x.avisos[0])}</span>` : ""}</small></td>
+    <td>${x.miembros.length === 2 ? "Pareja" : "Grupo de " + x.miembros.length}</td><td>${esc(profs.join(", "))}</td><td></td>
+    <td class="acciones">${puedeEscribir() ? `<button class="link" type="button" data-maprobar="${esc(x.clave)}">Aprobar</button><button class="link" type="button" data-mcambiar="${esc(x.clave)}">Cambiar</button><button class="link" type="button" data-mquitar="${esc(x.clave)}">Quitar</button>` : ""}</td></tr>`; };
+  const filas = { propuestas: guard.map(filaProp), prueba: prueba.map(filaGrupo), fijos: fijos.map(filaGrupo) };
+  const ver = gFiltro === "todos" ? [...filas.prueba, ...filas.fijos, ...filas.propuestas] : filas[gFiltro] || [];
+  const seg = [["todos", "Todos", guard.length + prueba.length + fijos.length], ["propuestas", "Propuestas", guard.length], ["prueba", "En prueba", prueba.length], ["fijos", "Fijos", fijos.length]];
   return `${aviso()}
-  ${headCoord("Parejas y grupos", "Cómo va cada agrupación: propuestas que guardaste, en prueba y fijas.", `<div class="headside">${puedeEscribir() ? `<button class="btn" type="button" id="registrarGrupo">+ Registrar pareja o grupo</button>` : ""}<button class="btn primary oliva" type="button" data-go="coord-matching">Buscar nuevas</button></div>`)}
-  <div class="tres">
-    ${col("Propuestas", guard.length, guard.map(x => tarjetaPropuesta(x, true)).join(""), "Guarda propuestas desde Matching para verlas aquí.")}
-    ${col("En prueba", prueba.length, prueba.map(tarjetaGrupo).join(""), "Ninguna pareja ni grupo en prueba.")}
-    ${col("Fijos", fijos.length, fijos.map(tarjetaGrupo).join(""), "Todavía no hay parejas ni grupos fijos.")}
-  </div>
-  ${fin.length ? `<details class="ayuda"><summary>Disueltos (${fin.length})</summary><div class="pila" style="margin-top:10px">${fin.map(tarjetaGrupo).join("")}</div></details>` : ""}`;
+  ${headCoord("Parejas y grupos", "Propuestas que guardaste, parejas y grupos en prueba y fijos.", `<div class="headside">${puedeEscribir() ? `<button class="btn" type="button" id="registrarGrupo">+ Registrar pareja o grupo</button>` : ""}<button class="btn primary oliva" type="button" data-go="coord-matching">Buscar nuevas</button></div>`)}
+  <div class="tools"><div class="seg" role="group" aria-label="Mostrar">${seg.map(([k, l, n]) => `<button type="button" data-gfil="${k}" aria-pressed="${gFiltro === k}">${l} <span class="cuenta">${n}</span></button>`).join("")}</div></div>
+  ${ver.length ? `<div class="twrap"><table class="compacta"><thead><tr><th>Estado</th><th>Pareja o grupo</th><th>Tipo</th><th>Profesora</th><th>Horario</th><th></th></tr></thead><tbody>${ver.join("")}</tbody></table></div>`
+    : `<p class="empty">${gFiltro === "propuestas" ? "Guarda propuestas desde Matching para verlas aquí." : gFiltro === "prueba" ? "Ninguna pareja ni grupo en prueba." : gFiltro === "fijos" ? "Todavía no hay parejas ni grupos fijos." : "Todavía no hay parejas ni grupos. Regístralos o búscalos en Matching."}</p>`}
+  ${fin.length ? `<details class="ayuda"><summary>Disueltos (${fin.length})</summary><div class="twrap" style="margin-top:8px"><table class="compacta"><tbody>${fin.map(filaGrupo).join("")}</tbody></table></div></details>` : ""}`;
 }
 
 /** Aprobar: crea la pareja o el grupo (de prueba o definitivo) y asigna profesora y modalidad a cada alumno. */
@@ -1859,6 +1871,7 @@ function pintar(){
   const csv = v.querySelector("#csv"); if (csv) csv.onclick = descargarCSV;
   v.querySelectorAll("[data-fichapk]").forEach(b => b.onclick = () => abrirFicha(b.dataset.fichapk, "packs"));
   v.querySelectorAll("[data-clase]").forEach(tr => { tr.onclick = () => formClase(tr.dataset.clase); tr.onkeydown = e => { if (e.key === "Enter") formClase(tr.dataset.clase); }; });
+  v.querySelectorAll("[data-gfil]").forEach(b => b.onclick = () => { gFiltro = b.dataset.gfil; render(); });
   const rg = v.querySelector("#registrarGrupo"); if (rg) rg.onclick = () => formCambiar({ manual: true, miembros: [] });
   const pf = v.querySelector("#prefs");
   if (pf) pf.onsubmit = ev => {
@@ -1906,7 +1919,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-28v");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-28w");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -1925,7 +1938,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-28v");
+    D = await import("./datos.js?v=2026-11-28w");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
