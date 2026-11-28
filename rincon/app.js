@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-28u";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-28u";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-28u";
+export const VERSION = "2026-11-28v";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-28v";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-28v";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -765,18 +765,21 @@ function formCambiar(pr){
   const cand = new Map([...(pr.manual ? libres : candidatosMatching()), ...pr.miembros].map(x => [x.id, x]));
   const sel = new Set(pr.miembros.map(x => x.id));
   const m = modal(`<h2>${pr.manual ? "Registrar pareja o grupo" : "Cambiar integrantes"}</h2><p class="muted">Elige de 2 a 4 alumnos.${pr.manual ? " Para una pareja o grupo que ya funciona, al guardarlo quita la marca «de prueba»." : ""}</p>
-    <div class="cambiar"><ul class="elegir">${(() => {
-      const fila = x => `<li><label class="check"><input type="checkbox" value="${x.id}"${sel.has(x.id) ? " checked" : ""}> ${esc(x.nombre)} <span class="muted">${esc([x.nivel, x.edad ? x.edad + " años" : "", x.soloIndividual ? "solo individual" : ""].filter(Boolean).join(" · "))}</span></label></li>`;
+    <div class="cambiar"><div><p class="elegidos" id="cm_sel"></p><div class="elegir">${(() => {
+      const fila = x => `<li><label class="check"><input type="checkbox" value="${x.id}" data-nom="${esc(x.nombre)}"${sel.has(x.id) ? " checked" : ""}> ${esc(x.nombre)} <span class="muted">${esc([x.nivel, x.edad ? x.edad + " años" : "", x.soloIndividual ? "solo individual" : ""].filter(Boolean).join(" · "))}</span></label></li>`;
       const grupos = new Map();
       for (const x of [...cand.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))) { const k = x.profesorId || ""; (grupos.get(k) || grupos.set(k, []).get(k)).push(x); }
       const orden = [YO, ...profesoras().map(p => p.id), ""].filter(k => grupos.has(k));
-      return orden.map(k => `<li class="elegir-t">${k === YO ? "Mis alumnos" : k ? "Alumnos de " + esc(nombreProf(k)) : "Sin profesora"}</li>${grupos.get(k).map(fila).join("")}`).join("");
-    })()}</ul>
+      return orden.map(k => `<details class="porprof"${grupos.get(k).some(x => sel.has(x.id)) ? " open" : ""}><summary>${k === YO ? "Mis alumnos" : k ? "Alumnos de " + esc(nombreProf(k)) : "Sin profesora"} <span class="muted">(${grupos.get(k).length})</span><b class="nsel"></b></summary><ul>${grupos.get(k).map(fila).join("")}</ul></details>`).join("")
+        || `<p class="empty">No hay alumnos libres.</p>`;
+    })()}</div></div>
     <div id="cm_res"></div></div>
     <div class="mfoot"><button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="button" class="btn primary oliva" id="cm_ok">Aprobar esta agrupación</button></div>`);
   let actual = null;
   const calc = () => {
-    const ids = [...m.querySelectorAll(".elegir input:checked")].map(i => i.value), ms = ids.map(id => cand.get(id));
+    const marcados = [...m.querySelectorAll(".elegir input:checked")], ids = marcados.map(i => i.value), ms = ids.map(id => cand.get(id));
+    m.querySelector("#cm_sel").innerHTML = marcados.length ? "Elegidos: <b>" + marcados.map(i => esc(i.dataset.nom)).join(", ") + "</b>" : '<span class="muted">Abre la lista de una profesora y elige a los alumnos.</span>';
+    m.querySelectorAll("details.porprof").forEach(d => { const n = d.querySelectorAll("input:checked").length; d.querySelector(".nsel").textContent = n ? ` · ${n} elegido${n > 1 ? "s" : ""}` : ""; });
     const res = m.querySelector("#cm_res"), okb = m.querySelector("#cm_ok");
     if (ms.length < 2 || ms.length > 4) { actual = null; okb.disabled = true; res.innerHTML = `<p class="muted">${ms.length < 2 ? "Elige al menos 2." : "Como máximo 4."}</p>`; return; }
     const r = ms.length === 2 ? puntuarPareja(ms[0], ms[1]) : puntuarGrupo(ms);
@@ -1903,7 +1906,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-28u");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-28v");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -1922,7 +1925,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-28u");
+    D = await import("./datos.js?v=2026-11-28v");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";

@@ -390,3 +390,9 @@ a{color:var(--burdeos)}
 td small.con{color:var(--oliva);font-weight:600}
 td small.sincon{color:var(--terracota)}
 .elegir-t{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding-top:8px}
+.elegir{max-height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.porprof{border:1px solid var(--line-soft);border-radius:14px;padding:8px 12px}
+.porprof summary{cursor:pointer;font-weight:600;font-size:.9rem}
+.porprof .nsel{color:var(--oliva);font-weight:600}
+.porprof ul{list-style:none;margin:8px 0 2px;padding:0;display:flex;flex-direction:column;gap:6px}
+.elegidos{margin:0 0 10px;font-size:.88rem}
