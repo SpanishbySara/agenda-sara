@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-28t";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-28t";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-28t";
+export const VERSION = "2026-11-28u";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-28u";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-28u";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -723,10 +723,10 @@ function formAprobar(pr){
     <p class="muted">${esc(pr.miembros.map(x => x.nombre).join(", "))} · ${esc(COMPAT[pr.compatibilidad][1].toLowerCase())}</p>
     <form id="fap" class="fgrid" novalidate>
       <label class="field full">Nombre<input id="ap_nombre" value="${esc(tam === 2 ? pr.miembros.map(x => x.nombre.split(" ")[0]).join(" y ") : "Grupo " + (pr.miembros[0].nivel || ""))}" maxlength="60"></label>
-      <label class="field">Profesora<select id="ap_prof">${profesoras().map(p => `<option value="${p.id}"${profs[0] === p.id ? " selected" : ""}>${esc(p.nombre)}</option>`).join("")}</select></label>
+      <label class="field">Profesora<select id="ap_prof"><option value="${YO}"${profs.length && profs.every(x => x === YO) ? " selected" : ""}>Sara (yo)</option>${profesoras().map(p => `<option value="${p.id}"${profs.find(x => x !== YO) === p.id ? " selected" : ""}>${esc(p.nombre)}</option>`).join("")}</select></label>
       <label class="field">Horario (opcional)<input id="ap_hor" value="${esc(pr.huecos && pr.huecos.length ? textoHuecos(pr.huecos.slice(0, 1)) : "")}" maxlength="80" placeholder="Ej.: miércoles 18:00"></label>
       <label class="check full"><input type="checkbox" id="ap_prueba" checked> Empezar como ${tam === 2 ? "pareja" : "grupo"} de prueba (después lo confirmas como definitivo)</label>
-      ${profs.length > 1 ? `<p class="banner full">Tienen profesoras distintas: todos pasarán a la profesora que elijas.</p>` : ""}
+      ${profs.length > 1 || pr.miembros.some(x => !x.profesorId) ? `<p class="banner full">Todos pasarán a la profesora que elijas.${profs.includes(YO) ? " Si eliges a otra profesora, tus alumnos dejarán de estar en Mis alumnos (sus clases dadas siguen en tu historial y tu factura)." : ""}</p>` : ""}
       <p class="err full" id="f_err" hidden></p>
       <div class="mfoot full"><button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary oliva">Aprobar</button></div>
     </form>`);
@@ -761,11 +761,17 @@ function decidirPropuesta(pr, estado, ok){
 /** Cambiar integrantes: eliges a mano y ves la compatibilidad al momento. */
 function formCambiar(pr){
   // Al registrar a mano se puede elegir a cualquier alumno de las profesoras que no esté ya en una pareja o grupo.
-  const libres = (() => { const ocup = enGrupo(); return alumnadoCoord().filter(a => !["finalizado"].includes(a.estado) && !ocup.has(a.id)).map(perfilMatch); })();
+  const libres = (() => { const ocup = enGrupo(); return alumnadoIrene().filter(a => a.estado !== "finalizado" && !ocup.has(a.id)).map(perfilMatch); })();
   const cand = new Map([...(pr.manual ? libres : candidatosMatching()), ...pr.miembros].map(x => [x.id, x]));
   const sel = new Set(pr.miembros.map(x => x.id));
   const m = modal(`<h2>${pr.manual ? "Registrar pareja o grupo" : "Cambiar integrantes"}</h2><p class="muted">Elige de 2 a 4 alumnos.${pr.manual ? " Para una pareja o grupo que ya funciona, al guardarlo quita la marca «de prueba»." : ""}</p>
-    <div class="cambiar"><ul class="elegir">${[...cand.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")).map(x => `<li><label class="check"><input type="checkbox" value="${x.id}"${sel.has(x.id) ? " checked" : ""}> ${esc(x.nombre)} <span class="muted">${esc([x.nivel, x.edad ? x.edad + " años" : ""].filter(Boolean).join(" · "))}</span></label></li>`).join("")}</ul>
+    <div class="cambiar"><ul class="elegir">${(() => {
+      const fila = x => `<li><label class="check"><input type="checkbox" value="${x.id}"${sel.has(x.id) ? " checked" : ""}> ${esc(x.nombre)} <span class="muted">${esc([x.nivel, x.edad ? x.edad + " años" : "", x.soloIndividual ? "solo individual" : ""].filter(Boolean).join(" · "))}</span></label></li>`;
+      const grupos = new Map();
+      for (const x of [...cand.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))) { const k = x.profesorId || ""; (grupos.get(k) || grupos.set(k, []).get(k)).push(x); }
+      const orden = [YO, ...profesoras().map(p => p.id), ""].filter(k => grupos.has(k));
+      return orden.map(k => `<li class="elegir-t">${k === YO ? "Mis alumnos" : k ? "Alumnos de " + esc(nombreProf(k)) : "Sin profesora"}</li>${grupos.get(k).map(fila).join("")}`).join("");
+    })()}</ul>
     <div id="cm_res"></div></div>
     <div class="mfoot"><button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="button" class="btn primary oliva" id="cm_ok">Aprobar esta agrupación</button></div>`);
   let actual = null;
@@ -1897,7 +1903,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-28t");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-28u");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -1916,7 +1922,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-28t");
+    D = await import("./datos.js?v=2026-11-28u");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
