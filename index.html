@@ -121,14 +121,14 @@ button{cursor:pointer}
 .now{position:absolute;left:0;right:0;height:2px;background:var(--danger);z-index:3;pointer-events:none}
 .now::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--danger)}
 .ev{position:absolute;z-index:2;border:0;text-align:left;border-radius:7px;padding:4px 7px;overflow:hidden;cursor:pointer;
-  background:color-mix(in srgb, var(--c) 15%, var(--surface));color:var(--ink);display:flex;flex-direction:column;gap:1px;
-  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent)}
+  background:color-mix(in srgb, var(--c) 35%, var(--surface));color:var(--ink);display:flex;flex-direction:column;gap:1px;
+  box-shadow:inset 4px 0 0 var(--c), inset 0 0 0 1px color-mix(in srgb, var(--c) 50%, transparent)}
 /* Sin lupa ni menú de selección del iPhone al mantener pulsado el calendario */
 #main, #main *, .mbar, .mbar *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #main input, #main textarea{-webkit-user-select:text;user-select:text}
 .ev.ghost{pointer-events:none;z-index:4;background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent);animation:ghostin .18s ease-out}
 @keyframes ghostin{from{transform:scale(.96);opacity:.4}}
-.ev:hover{background:color-mix(in srgb, var(--c) 24%, var(--surface))}
+.ev:hover{background:color-mix(in srgb, var(--c) 45%, var(--surface))}
 .ev .t{font-weight:600;font-size:.8rem;line-height:1.2;overflow-wrap:anywhere}
 .ev .m{font-size:.72rem;color:var(--ink-2);font-variant-numeric:tabular-nums;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .lvl{display:inline-block;font-size:.66rem;font-weight:700;letter-spacing:.04em;padding:0 5px;border-radius:4px;background:color-mix(in srgb, var(--c, var(--accent)) 22%, transparent);color:var(--ink)}
@@ -148,7 +148,7 @@ button{cursor:pointer}
 .mcell.today .mnum{background:var(--accent);color:var(--accent-ink)}
 .mtodo{font-size:.7rem;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .mtodo.all{color:var(--ok)}
-.mev{font-size:.74rem;line-height:1.25;padding:2px 5px;border-radius:5px;background:color-mix(in srgb, var(--c) 14%, transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.mev{font-size:.74rem;line-height:1.25;padding:2px 5px;border-radius:5px;background:color-mix(in srgb, var(--c) 32%, transparent);box-shadow:inset 3px 0 0 var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .mev b{font-weight:600;font-variant-numeric:tabular-nums}
 .mmore{font-size:.72rem;color:var(--ink-3)}
 .mdots{display:none;gap:3px;flex-wrap:wrap}
@@ -247,7 +247,7 @@ button{cursor:pointer}
 .wdate .dnum{font-family:var(--font-display);font-size:1.4rem;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
 .wday.today .dnum{color:var(--accent)}
 .wevs{display:flex;flex-direction:column;gap:5px;min-width:0}
-.wev{display:flex;gap:8px;align-items:baseline;border:0;text-align:left;border-radius:8px;padding:8px 10px;background:color-mix(in srgb, var(--c) 16%, var(--surface));box-shadow:inset 3px 0 0 var(--c);min-width:0}
+.wev{display:flex;gap:8px;align-items:baseline;border:0;text-align:left;border-radius:8px;padding:8px 10px;background:color-mix(in srgb, var(--c) 32%, var(--surface));box-shadow:inset 4px 0 0 var(--c);min-width:0}
 .wev .wt{font-size:.78rem;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .wev .wn{font-weight:600;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .wempty{border:0;background:transparent;text-align:left;padding:8px 0;color:var(--ink-3);font-size:.86rem}
@@ -491,7 +491,7 @@ const DN = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"
 const DN3 = ["lun","mar","mié","jue","vie","sáb","dom"];
 const MN = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const LSKEY = "agenda-ele-v1";
-const APP_VERSION = "26-nov-c"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
+const APP_VERSION = "29-nov-a"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
 
 /* ---------- utils ---------- */
 const $ = s => document.querySelector(s);
