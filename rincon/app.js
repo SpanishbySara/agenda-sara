@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-29c";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29c";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29c";
+export const VERSION = "2026-11-29d";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29d";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29d";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -136,6 +136,8 @@ const pasaFiltro = academiaId => acFilter === "todas" || academiaId === acFilter
 
 /* ================= piezas comunes ================= */
 const head = (eyebrow, title, intro, side = "", color = "") => `<div class="head"><div><span class="eyebrow"${color ? ` style="color:${color}"` : ""}>${esc(eyebrow)}</span><h1>${esc(title)}</h1>${intro ? `<p>${intro}</p>` : ""}</div>${side}</div>`;
+/** «Avisó: vacaciones» si algún alumno de la clase tiene una ausencia ese día. */
+const avisoAusencia = s => { const au = s.p.alumnos.map(id => ausenteEn(id, s.ev.date)).filter(Boolean); return au.length ? `<small class="aus-cl">Avisó: ${esc([...new Set(au.map(x => (TIPOS_AUS[x.tipo] || "ausencia").toLowerCase()))].join(", "))}</small>` : ""; };
 const nombresSesion = s => {
   const al = new Map((S.rincon.alumnos || []).map(a => [a.id, a]));
   return [...s.p.alumnos.map(id => esc(al.get(id)?.nombre || "?")), ...s.p.sinVincular.map(n => `<span class="sv" title="Sin vincular">${esc(n)}</span>`)].join(", ");
@@ -174,6 +176,7 @@ function chartMeses(fin = mesKey(new Date()), n = 6){
 }
 
 /* ================= vistas ================= */
+const hoy0 = () => dayKey(new Date());
 function vInicio(){
   const m = modelo(), hoy = dayKey(new Date()), mes = mesKey(new Date());
   const deHoy = m.sesiones.filter(s => s.ev.date === hoy);
@@ -188,6 +191,9 @@ function vInicio(){
     else if (st.actual && ["urgente", "renovar"].includes(st.actual.estado)) avisos.push({ cls: st.actual.estado === "urgente" ? "urgent" : "", t: a.nombre, s: `${st.actual.restantes === 1 ? "Queda 1 clase" : "Quedan " + st.actual.restantes + " clases"} del ${st.actual.pack.nombre || "pack"}` });
     void id;
   }
+  { const hoy = hoy0(), en14 = dayKey(new Date(Date.now() + 14 * 864e5)), mios = new Map(misAlumnos().map(x => [x.id, x]));
+    for (const x of (S.rincon.ausencias || []).filter(x => mios.has(x.alumnoId) && finAus(x) >= hoy && x.desde <= en14).sort((a, b) => a.desde < b.desde ? -1 : 1))
+      avisos.push({ cls: "info", t: `${nombreCompleto(mios.get(x.alumnoId))}: ${x.desde <= hoy ? "ausente ahora" : "ausencia próxima"}`, s: textoAus(x) + (x.nota ? " · " + x.nota : ""), go: "profe-alumnos" }); }
   const motor = m.avisos.filter(a => ["recuperacion", "duplicado", "huerfano"].includes(a.tipo));
   if (motor.length) avisos.push({ cls: "", t: plural(motor.length, "aviso en el historial", "avisos en el historial"), s: [...new Set(motor.map(a => a.texto))].slice(0, 2).join(" · "), go: "profe-historial" });
   const tipos = academias();
@@ -215,7 +221,7 @@ function vInicio(){
       ${avisos.length ? `<ul class="alerts">${avisos.map(a => `<li><span class="dot ${a.cls}"></span><div><b>${esc(a.t)}</b><small>${esc(a.s)}</small></div>${a.go ? `<button class="link" type="button" data-go="${a.go}">Revisar</button>` : "<span></span>"}</li>`).join("")}</ul>` : `<p class="empty">Todo en orden.</p>`}
     </section>
     <section class="section"><header><h2>Clases de hoy</h2><button class="link" type="button" data-go="profe-historial">Historial</button></header>
-      ${deHoy.length ? `<ul class="today">${deHoy.map(s => `<li><time>${esc(s.ev.start)}</time><div><b>${esc(s.ev.title)}</b><small>${duracion(s.ev)} min · ${s.p.modalidad}</small></div>${chip(s.academiaId)}</li>`).join("")}</ul>` : `<p class="empty">Hoy no tienes clases de LSI ni de Irene.</p>`}
+      ${deHoy.length ? `<ul class="today">${deHoy.map(s => `<li><time>${esc(s.ev.start)}</time><div><b>${esc(s.ev.title)}</b><small>${duracion(s.ev)} min · ${s.p.modalidad}</small>${avisoAusencia(s)}</div>${chip(s.academiaId)}</li>`).join("")}</ul>` : `<p class="empty">Hoy no tienes clases de LSI ni de Irene.</p>`}
       <p class="note">Estas clases salen de tu agenda. Mi rincón de profe solo las lee.</p>
     </section>
   </div>`;
@@ -260,7 +266,7 @@ function vProfeAlumnos(){
     .sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b), "es"));
   const modalidad = st => { const ult = st && [...st.consumos].reverse().find(c => !c.prevista); return ult ? cap(ult.modalidad) : "—"; };
   const opt = (k, list) => list.map(([v, l]) => `<option value="${v}"${fAl[k] === v ? " selected" : ""}>${l}</option>`).join("");
-  const boton = puedeEscribir() ? `<button class="btn primary" type="button" id="nuevoAl">+ Nuevo alumno</button>` : "";
+  const boton = puedeEscribir() ? `<button class="btn" type="button" id="nuevaAusG">+ Apuntar ausencia</button><button class="btn primary" type="button" id="nuevoAl">+ Nuevo alumno</button>` : "";
   return `${aviso()}
   ${head("Mi espacio de profe", "Mis alumnos", "Pulsa un alumno para abrir su ficha. Las clases salen de tu agenda.", `<div class="headside">${acSeg()}${boton}</div>`, "var(--burdeos)")}
   ${todos.length ? `
@@ -272,7 +278,7 @@ function vProfeAlumnos(){
   </div>
   <div class="twrap"><table><thead><tr><th>Alumno</th><th>Academia</th><th>Nivel</th><th>Modalidad</th><th>Profesora</th><th>Pack actual</th><th class="n">Realizadas</th><th class="n">Restantes</th><th>Estado</th></tr></thead>
     <tbody>${al.map(a => { const st = m.porAlumno.get(a.id), pk = st && st.actual, prev = st ? st.previasTarifa : 0, dadas = (st ? st.consumos.filter(c => c.cuenta).length : 0) + prev;
-      return `<tr data-ficha="${a.id}" tabindex="0"><td><span class="name${resaltado(a.id)}">${esc(nombreCompleto(a))}</span><small>${esc(aliasDe(a.id).map(z => "«" + z.texto + "»").join(", ") || "Sin nombre de agenda vinculado")}</small></td>
+      return `<tr data-ficha="${a.id}" tabindex="0"><td><span class="name${resaltado(a.id)}">${esc(nombreCompleto(a))}</span>${etiquetaAus(a.id)}<small>${esc(aliasDe(a.id).map(z => "«" + z.texto + "»").join(", ") || "Sin nombre de agenda vinculado")}</small></td>
       <td>${chip(a.academiaId)}</td><td>${esc(nivelActual(a) || "—")}</td><td>${modalidad(st)}</td><td>${(() => { const x = asignacionActual(a.id); return x ? esc(nombreProf(x.profesorId)) : "—"; })()}</td>
       <td>${a.modoPago === "por_clase" ? '<span class="muted">Clase a clase</span>' : pk ? esc(pk.pack.nombre || "Pack") : '<span class="muted">Sin pack</span>'}</td>
       <td class="n">${pk ? pk.realizadas : dadas}</td><td class="n">${pk ? pk.restantes : "—"}</td>
@@ -310,7 +316,7 @@ function vHistorial(){
     <span class="muted" style="font-size:.85rem">${plural(ses.filter(s => s.pasada).length, "clase dada", "clases dadas")}${ses.some(s => !s.pasada) ? ` · ${ses.filter(s => !s.pasada).length} previstas` : ""}</span></div>
   ${ses.length ? `<div class="twrap"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Academia</th><th>Alumnos</th><th>Modalidad</th><th class="n">Duración</th><th>Estado</th></tr></thead>
     <tbody>${ses.map(s => { const reg = m.datos.registros.get(s.ev.id);
-      return `<tr data-clase="${esc(s.ev.id)}" tabindex="0"><td>${fechaCorta(s.ev.date)}</td><td class="num">${esc(s.ev.start)}–${esc(s.ev.end)}</td><td>${chip(s.academiaId)}</td><td>${nombresSesion(s)}${reg && reg.contenido ? `<small>${esc(reg.contenido)}</small>` : ""}</td>
+      return `<tr data-clase="${esc(s.ev.id)}" tabindex="0"><td>${fechaCorta(s.ev.date)}</td><td class="num">${esc(s.ev.start)}–${esc(s.ev.end)}</td><td>${chip(s.academiaId)}</td><td>${nombresSesion(s)}${reg && reg.contenido ? `<small>${esc(reg.contenido)}</small>` : ""}${avisoAusencia(s)}</td>
       <td>${cap(s.p.modalidad)}</td><td class="n">${duracion(s.ev)} min</td><td>${estadoSesion(s)}</td></tr>`; }).join("")}</tbody></table></div>
     <p class="note">Pulsa una clase para marcar cancelaciones o recuperaciones y apuntar el contenido trabajado. Si no marcas nada, una clase pasada cuenta como impartida.</p>`
     : `<p class="empty">No hay clases de LSI ni de Irene en ${mesNombre(mesHist)}.</p>`}`;
@@ -1697,6 +1703,56 @@ function vPerfiles(){
     : `<p class="empty">${fPerf ? "Ningún alumno coincide." : "Todavía no hay fichas de alumnos."}</p>`}`;
 }
 
+/* ================= ausencias (vacaciones, no puede dar clase…) ================= */
+const TIPOS_AUS = { vacaciones: "Vacaciones", nopuede: "No puede dar clase", enfermedad: "Enfermedad", otro: "Otro motivo" };
+const finAus = x => x.hasta || x.desde;
+const ausenciasDe = id => (S.rincon.ausencias || []).filter(x => x.alumnoId === id).sort((a, b) => a.desde < b.desde ? 1 : -1);
+/** Ausencia que cubre una fecha. */
+const ausenteEn = (id, fecha) => (S.rincon.ausencias || []).find(x => x.alumnoId === id && x.desde <= fecha && fecha <= finAus(x)) || null;
+const textoAus = x => `${TIPOS_AUS[x.tipo] || "Ausencia"} ${x.hasta && x.hasta !== x.desde ? `del ${fechaCorta(x.desde)} al ${fechaCorta(x.hasta)}` : `el ${fechaCorta(x.desde)}`}`;
+/** Etiqueta para listas: «Vacaciones hasta 20 dic» si está ausente hoy, «Vacaciones desde 10 dic» si empieza en ≤ 14 días. */
+function etiquetaAus(id){
+  const hoy = hoyK(), en14 = dayKey(new Date(Date.now() + 14 * 864e5));
+  const ahora = ausenteEn(id, hoy);
+  if (ahora) return `<span class="aus">${esc(TIPOS_AUS[ahora.tipo] || "Ausente")}${finAus(ahora) !== hoy ? " hasta " + fechaCorta(finAus(ahora)) : " hoy"}</span>`;
+  const prox = (S.rincon.ausencias || []).filter(x => x.alumnoId === id && x.desde > hoy && x.desde <= en14).sort((a, b) => a.desde < b.desde ? -1 : 1)[0];
+  return prox ? `<span class="aus prox">${esc(TIPOS_AUS[prox.tipo] || "Ausencia")} desde ${fechaCorta(prox.desde)}</span>` : "";
+}
+function formAusencia(alumno, aus){
+  const nueva = !aus, v = aus || { tipo: "vacaciones", desde: hoyK(), hasta: "", nota: "" };
+  const lista = alumno ? null : misAlumnos().filter(a => a.estado !== "finalizado").sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b), "es"));
+  const m = modal(`<h2>${nueva ? "Apuntar ausencia" : "Ausencia"}${alumno ? " · " + esc(nombreCompleto(alumno)) : ""}</h2>
+    <form id="fau" class="fgrid" novalidate>
+      ${lista ? `<label class="field full">Alumno<select id="au_al"><option value="">Elige un alumno</option>${lista.map(a => `<option value="${a.id}">${esc(nombreCompleto(a))}</option>`).join("")}</select></label>` : ""}
+      <label class="field full">Motivo<select id="au_tipo">${Object.entries(TIPOS_AUS).map(([k, l]) => `<option value="${k}"${k === v.tipo ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field">Desde<input id="au_desde" type="date" value="${esc(v.desde)}"></label>
+      <label class="field">Hasta <span class="muted">(vacío = un solo día)</span><input id="au_hasta" type="date" value="${esc(v.hasta || "")}"></label>
+      <label class="field full">Nota (opcional)<input id="au_nota" value="${esc(v.nota || "")}" maxlength="200" placeholder="Ej.: vuelve el 7 de enero · avisó por WhatsApp"></label>
+      <p class="err full" id="f_err" hidden></p>
+      <div class="mfoot full">${nueva ? "" : `<span class="mfoot-izq"><button type="button" class="link danger-l" id="au_borrar">Eliminar</button></span>`}<button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary">Guardar</button></div>
+    </form>`);
+  const bo = m.querySelector("#au_borrar");
+  if (bo) bo.onclick = () => guardar([{ coleccion: "ausencias", id: aus.id, datos: null }], "Eliminar ausencia", "Ausencia eliminada.");
+  m.querySelector("#fau").onsubmit = e => {
+    e.preventDefault();
+    const err = m.querySelector("#f_err"), fail = t => { err.textContent = t; err.hidden = false; };
+    const alumnoId = alumno ? alumno.id : m.querySelector("#au_al").value, desde = m.querySelector("#au_desde").value, hasta = m.querySelector("#au_hasta").value;
+    if (!alumnoId) return fail("Elige el alumno.");
+    if (!desde) return fail("Indica desde qué día.");
+    if (hasta && hasta < desde) return fail("La fecha «hasta» no puede ser anterior a «desde».");
+    const datos = { ...(aus ? sinId(aus) : { creadoEn: Date.now() }), alumnoId, tipo: m.querySelector("#au_tipo").value, desde, hasta: hasta && hasta !== desde ? hasta : null, nota: m.querySelector("#au_nota").value.trim() };
+    const a = (S.rincon.alumnos || []).find(x => x.id === alumnoId);
+    guardar([{ coleccion: "ausencias", id: aus ? aus.id : D.nuevoId("ausencias", "au"), nuevo: nueva, datos }], "Ausencia", `Ausencia de ${a ? a.nombre : "alumno"} guardada.`);
+  };
+}
+function seccionAusencias(a){
+  const hoy = hoyK(), todas = ausenciasDe(a.id), proximas = todas.filter(x => finAus(x) >= hoy).reverse(), pasadas = todas.filter(x => finAus(x) < hoy);
+  const fila = x => `<li class="clic" data-aus="${esc(x.id)}" tabindex="0"><span class="num">${fechaCorta(x.desde)}</span><span>${esc(textoAus(x))}${x.nota ? ` · <span class="muted">${esc(x.nota)}</span>` : ""}</span><span class="pill ${x.desde <= hoy && hoy <= finAus(x) ? "warn" : "mute"}">${x.desde <= hoy && hoy <= finAus(x) ? "Ahora" : finAus(x) < hoy ? "Pasada" : "Próxima"}</span></li>`;
+  return `<section class="section"><header><h3>Ausencias</h3>${puedeEscribir() ? `<button class="link" type="button" id="nuevaAus">+ Apuntar ausencia</button>` : ""}</header>
+    ${proximas.length ? `<ul class="hist">${proximas.map(fila).join("")}</ul>` : `<p class="empty">Ninguna ausencia prevista.</p>`}
+    ${pasadas.length ? `<details class="ayuda"><summary>Anteriores (${pasadas.length})</summary><ul class="hist">${pasadas.map(fila).join("")}</ul></details>` : ""}</section>`;
+}
+
 /* ================= coordinación: profesorado, asignaciones y disponibilidad ================= */
 const IRENE = "spanish-with-irene";
 const DIAS = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -1894,6 +1950,7 @@ function pintarFicha(forzar = false){
       ${st && st.actual ? `${ticksPack(st.actual, a.academiaId, true)}<p><b class="num">${st.actual.realizadas}</b> de ${st.actual.disponibles} realizadas · <b class="num">${st.actual.restantes}</b> ${st.actual.restantes === 1 ? "restante" : "restantes"} · ${pillPack(st.actual)}</p>`
         : `<p class="empty">${a.modoPago === "por_clase" ? "Paga clase a clase." : "Todavía no tiene pack."}</p>`}
     </section>
+    ${seccionAusencias(a)}
     <section class="section"><header><h3>Nombres en la agenda</h3></header>
       ${aliasDe(a.id).length ? `<ul class="hist">${aliasDe(a.id).map(z => `<li><span>«${esc(z.texto)}»</span><span class="muted">${esc(acad(z.academiaId).corto)}</span>${puedeEscribir() ? `<button class="link" type="button" data-unalias="${esc(z.id)}">Desvincular</button>` : "<span></span>"}</li>`).join("")}</ul>` : `<p class="empty">Ningún nombre de la agenda está vinculado a esta ficha todavía.</p>`}
     </section>
@@ -1933,6 +1990,8 @@ function pintarFicha(forzar = false){
   });
   document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { fichaTab = b.dataset.tab; fichaSucia = false; pintarFicha(true); });
   conectarTabsFicha(a); conectarPerfil(a);
+  const na = $("#drawerRoot #nuevaAus"); if (na) na.onclick = () => formAusencia(a);
+  document.querySelectorAll("#drawerRoot [data-aus]").forEach(li => li.onclick = () => formAusencia(a, (S.rincon.ausencias || []).find(x => x.id === li.dataset.aus)));
   document.querySelectorAll("[data-unalias]").forEach(b => b.onclick = () => { const z = aliasDe(a.id).find(q => q.id === b.dataset.unalias); if (z) quitarAlias(z); });
 }
 
@@ -1976,6 +2035,7 @@ function pintar(){
   // Mis alumnos
   v.querySelectorAll("[data-ficha]").forEach(tr => { tr.onclick = () => abrirFicha(tr.dataset.ficha); tr.onkeydown = e => { if (e.key === "Enter") abrirFicha(tr.dataset.ficha); }; });
   const na = v.querySelector("#nuevoAl"); if (na) na.onclick = () => formFicha(null);
+  const nag = v.querySelector("#nuevaAusG"); if (nag) nag.onclick = () => formAusencia(null);
   const fq = v.querySelector("#fq");
   if (fq) {
     fq.oninput = () => { fAl.q = fq.value; const p = fq.selectionStart; render(); const n = $("#fq"); n.focus(); n.setSelectionRange(p, p); };
@@ -2064,7 +2124,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-29c");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-29d");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2079,11 +2139,11 @@ async function arrancar(){
         invalidar(); render();
       }
     };
-    for (const c of ["config", "academias", "tarifas", "profesores", "alumnos", "alias", "grupos", "asignaciones", "packs", "ajustesPack", "registrosClase"]) S.rincon[c] = [];
+    for (const c of ["config", "academias", "tarifas", "profesores", "alumnos", "alias", "grupos", "asignaciones", "packs", "ajustesPack", "registrosClase", "ausencias"]) S.rincon[c] = [];
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-29c");
+    D = await import("./datos.js?v=2026-11-29d");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";

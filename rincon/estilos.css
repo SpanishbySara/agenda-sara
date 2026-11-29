@@ -413,3 +413,6 @@ tr.franja td:first-child{box-shadow:inset 4px 0 0 var(--pc)}
 .side .nav.agenda-link{background:rgba(255,255,255,.1);font-weight:600;margin-bottom:-10px}
 .side .nav.agenda-link:hover{background:rgba(255,255,255,.18)}
 .nav .ext{margin-left:auto;opacity:.7}
+.aus{display:inline-block;margin-left:8px;font-size:.7rem;font-weight:600;padding:1px 8px;border-radius:99px;background:#E4EDF2;color:#3E5A6B;vertical-align:middle}
+.aus.prox{background:var(--line-soft);color:var(--muted)}
+.aus-cl{display:block;color:#3E5A6B;font-weight:600}
