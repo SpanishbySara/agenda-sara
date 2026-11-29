@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-29a";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29a";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29a";
+export const VERSION = "2026-11-29b";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29b";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29b";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -112,8 +112,7 @@ function nav(){
       ["profe-actividad", "Mi actividad docente", "chart"], ["profe-factura", "Factura del mes", "receipt"]] },
     { title: "Jefa de estudios", space: "coord", items: [
       ["coord-resumen", "Resumen de coordinación", "sun"], ["coord-alumnado", "Alumnado", "users"], ["coord-matching", "Matching y agrupaciones", "compass"],
-      ["coord-grupos", "Parejas y grupos", "users"], ["coord-profesorado", "Profesorado", "brief"], ["coord-seguimiento", "Seguimiento académico", "eye"],
-      ["coord-incidencias", "Incidencias", "flag"], ["coord-informes", "Informes", "file"]] },
+      ["coord-grupos", "Parejas y grupos", "users"], ["coord-profesorado", "Profesorado", "brief"], ["coord-incidencias", "Incidencias", "flag"], ["coord-informes", "Informes", "file"]] },
     { title: "Configuración", items: [
       ["conf-academias", "Academias", "school"], ["conf-tipos", "Tipos de clase", "tag"], ["conf-niveles", "Niveles", "steps"],
       ["conf-modalidades", "Modalidades", "grid"], ["conf-estados", "Estados", "toggle"], ["conf-preferencias", "Preferencias", "sliders"]] }
@@ -586,6 +585,7 @@ function vCoordResumen(){
   const alertas = [
     ...pend.map(a => ({ cls: "urgent", t: `${nombreCompleto(a)} espera profesor`, s: `${nivelActual(a) || "Sin nivel"} ${a.soloIndividual ? " · solo individual" : ""}${textoFranjas(disponibilidadDe(a.id)) ? " · " + textoFranjas(disponibilidadDe(a.id)) : ""}`, id: a.id })),
     ...carga.filter(x => x.lleno).map(x => ({ cls: "", t: `${x.p.nombre} está completo`, s: `${x.n} de ${x.cap} alumnos` })),
+    ...(S.rincon.incidencias || []).filter(i => i.estado !== "resuelta" && i.prioridad === "alta").map(i => ({ cls: "urgent", t: "Incidencia de prioridad alta", s: (i.alumnoId ? alumnoNombre(i.alumnoId) + " · " : "") + i.descripcion.slice(0, 80) })),
     ...al.filter(a => a.estado === "temporal" || a.estado === "propuesta").map(a => ({ cls: "coord", t: `${nombreCompleto(a)}: ${ESTADOS_ALUMNO[a.estado].toLowerCase()}`, s: "Revisa si se confirma", id: a.id }))
   ];
   return `${aviso()}
@@ -823,11 +823,135 @@ function accionGrupo(id, tipo){
     motivo => guardar([{ coleccion: "grupos", id, datos: { ...sinId(g), estado: "finalizado", miembros: (g.miembros || []).map(m => m.hasta ? m : { ...m, hasta: hoyK() }) } }], motivo || "Disolver grupo", `${g.nombre} disuelto.`), true);
 }
 
+/* ================= incidencias ================= */
+const CATEGORIAS = { asistencia: "Asistencia", horarios: "Horarios", agrupaciones: "Agrupaciones", progreso: "Progreso académico", comunicacion: "Comunicación", profesorado: "Profesorado", otras: "Otras" };
+const PRIORIDADES = { alta: ["Alta", "urg"], media: ["Media", "warn"], baja: ["Baja", "mute"] };
+const ESTADOS_INC = { pendiente: ["Pendiente", "urg"], revision: ["En revisión", "warn"], resuelta: ["Resuelta", "ok"] };
+const incidencias = () => (S.rincon.incidencias || []).slice().sort((a, b) => (a.estado === "resuelta") - (b.estado === "resuelta") || ["alta", "media", "baja"].indexOf(a.prioridad) - ["alta", "media", "baja"].indexOf(b.prioridad) || (a.fecha < b.fecha ? 1 : -1));
+const alumnoNombre = id => { const a = (S.rincon.alumnos || []).find(x => x.id === id); return a ? nombreCompleto(a) : ""; };
+let fInc = { estado: "abiertas", cat: "", prof: "" };
+function vIncidencias(){
+  const todas = incidencias();
+  const lista = todas.filter(i => (fInc.estado === "todas" || (fInc.estado === "abiertas" ? i.estado !== "resuelta" : i.estado === fInc.estado)) && (!fInc.cat || i.categoria === fInc.cat) && (!fInc.prof || i.profesorId === fInc.prof));
+  const opt = (k, list) => list.map(([v, l]) => `<option value="${v}"${fInc[k] === v ? " selected" : ""}>${esc(l)}</option>`).join("");
+  return `${aviso()}
+  ${headCoord("Incidencias", "Registro de incidencias de la academia con su seguimiento.", puedeEscribir() ? `<button class="btn primary oliva" type="button" id="nuevaInc">+ Nueva incidencia</button>` : "")}
+  <div class="tools">
+    <select id="iestado" aria-label="Estado">${opt("estado", [["abiertas", `Sin resolver (${todas.filter(i => i.estado !== "resuelta").length})`], ["pendiente", "Pendientes"], ["revision", "En revisión"], ["resuelta", "Resueltas"], ["todas", `Todas (${todas.length})`]])}</select>
+    <select id="icat" aria-label="Categoría">${opt("cat", [["", "Todas las categorías"], ...Object.entries(CATEGORIAS)])}</select>
+    <select id="iprof" aria-label="Profesora">${opt("prof", [["", "Todas las profesoras"], [YO, "Sara (yo)"], ...profesoras().map(p => [p.id, p.nombre])])}</select>
+  </div>
+  ${lista.length ? `<div class="twrap"><table class="compacta"><thead><tr><th>Prioridad</th><th>Incidencia</th><th>Categoría</th><th>Alumno / profesora</th><th>Fecha</th><th>Estado</th></tr></thead>
+    <tbody>${lista.map(i => `<tr data-inc="${i.id}" tabindex="0" class="franja" style="--pc:${i.profesorId ? colorProf(i.profesorId) : "var(--line)"}">
+      <td><span class="pill ${PRIORIDADES[i.prioridad]?.[1] || "mute"}">${PRIORIDADES[i.prioridad]?.[0] || "—"}</span></td>
+      <td><b>${esc(i.descripcion.length > 90 ? i.descripcion.slice(0, 90) + "…" : i.descripcion)}</b>${i.estado === "resuelta" && i.solucion ? `<small>Solución: ${esc(i.solucion)}</small>` : ""}</td>
+      <td>${esc(CATEGORIAS[i.categoria] || "—")}</td>
+      <td>${i.alumnoId ? esc(alumnoNombre(i.alumnoId)) : ""}${i.profesorId ? `<div>${etiquetaProf(i.profesorId)}</div>` : ""}</td>
+      <td><small>${fechaCorta(i.fecha)}${i.fechaResolucion ? "<br>resuelta " + fechaCorta(i.fechaResolucion) : ""}</small></td>
+      <td><span class="pill ${ESTADOS_INC[i.estado]?.[1] || "mute"}">${ESTADOS_INC[i.estado]?.[0] || "—"}</span>${i.responsable ? `<small>${esc(i.responsable)}</small>` : ""}</td></tr>`).join("")}</tbody></table></div>`
+    : `<p class="empty">${todas.length ? "Ninguna incidencia con estos filtros." : "Todavía no hay incidencias."}</p>`}`;
+}
+function formIncidencia(inc, preset = {}){
+  const nueva = !inc, v = inc || { fecha: hoyK(), categoria: "otras", prioridad: "media", estado: "pendiente", descripcion: "", responsable: "Sara", solucion: "", fechaResolucion: "", alumnoId: preset.alumnoId || "", profesorId: preset.profesorId || "" };
+  const al = alumnadoIrene().slice().sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b), "es"));
+  const m = modal(`<h2>${nueva ? "Nueva incidencia" : "Incidencia"}</h2>
+    <form id="fi" class="fgrid" novalidate>
+      <label class="field full">Descripción<textarea id="i_desc" rows="3" maxlength="1500">${esc(v.descripcion)}</textarea></label>
+      <label class="field">Alumno (opcional)<select id="i_al"><option value="">—</option>${al.map(a => `<option value="${a.id}"${a.id === v.alumnoId ? " selected" : ""}>${esc(nombreCompleto(a))}</option>`).join("")}</select></label>
+      <label class="field">Profesora (opcional)<select id="i_prof"><option value="">—</option><option value="${YO}"${v.profesorId === YO ? " selected" : ""}>Sara (yo)</option>${profesoras().map(p => `<option value="${p.id}"${p.id === v.profesorId ? " selected" : ""}>${esc(p.nombre)}</option>`).join("")}</select></label>
+      <label class="field">Categoría<select id="i_cat">${Object.entries(CATEGORIAS).map(([k, l]) => `<option value="${k}"${k === v.categoria ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field">Prioridad<select id="i_pri">${Object.entries(PRIORIDADES).map(([k, [l]]) => `<option value="${k}"${k === v.prioridad ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field">Fecha<input id="i_fecha" type="date" value="${esc(v.fecha)}"></label>
+      <label class="field">Estado<select id="i_est">${Object.entries(ESTADOS_INC).map(([k, [l]]) => `<option value="${k}"${k === v.estado ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field">Responsable<input id="i_resp" value="${esc(v.responsable || "")}" maxlength="60"></label>
+      <label class="field full" id="i_sol_box">Solución adoptada<textarea id="i_sol" rows="2" maxlength="1000">${esc(v.solucion || "")}</textarea></label>
+      <p class="err full" id="f_err" hidden></p>
+      <div class="mfoot full">${nueva ? "" : `<span class="mfoot-izq"><button type="button" class="link danger-l" id="i_borrar">Eliminar</button></span>`}<button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary oliva">Guardar</button></div>
+    </form>`);
+  const est = m.querySelector("#i_est"), alSel = m.querySelector("#i_al"), prSel = m.querySelector("#i_prof");
+  alSel.onchange = () => { if (!prSel.value && alSel.value) { const x = asignacionActual(alSel.value); if (x) prSel.value = x.profesorId; } };
+  const b = m.querySelector("#i_borrar");
+  if (b) b.onclick = () => confirmar("Eliminar incidencia", "Se borrará esta incidencia. No se puede deshacer.", "Eliminar", mot => guardar([{ coleccion: "incidencias", id: inc.id, datos: null }], mot || "Eliminar incidencia", "Incidencia eliminada."), true);
+  m.querySelector("#fi").onsubmit = e => {
+    e.preventDefault();
+    const err = m.querySelector("#f_err"), fail = t => { err.textContent = t; err.hidden = false; };
+    const descripcion = m.querySelector("#i_desc").value.trim(), fecha = m.querySelector("#i_fecha").value;
+    if (!descripcion) return fail("Describe la incidencia.");
+    if (!fecha) return fail("Indica la fecha.");
+    const resuelta = est.value === "resuelta";
+    const datos = { ...(inc ? sinId(inc) : { creadoEn: Date.now() }), descripcion, fecha, alumnoId: alSel.value || null, profesorId: prSel.value || null,
+      categoria: m.querySelector("#i_cat").value, prioridad: m.querySelector("#i_pri").value, estado: est.value, responsable: m.querySelector("#i_resp").value.trim(),
+      solucion: m.querySelector("#i_sol").value.trim(), fechaResolucion: resuelta ? (inc && inc.fechaResolucion) || hoyK() : null };
+    guardar([{ coleccion: "incidencias", id: inc ? inc.id : D.nuevoId("incidencias", "in"), nuevo: nueva, datos }], nueva ? "Nueva incidencia" : "Editar incidencia", nueva ? "Incidencia registrada." : "Incidencia guardada.");
+  };
+}
+
+/* ================= informes ================= */
+function csvDescarga(nombre, filas){
+  const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + filas.map(r => r.map(q).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function datosInforme(){
+  const al = alumnadoIrene().filter(a => a.estado !== "finalizado");
+  return al.map(a => { const act = asignacionActual(a.id), c = companeros(a.id);
+    return { a, prof: act ? act.profesorId : (misAlumnos().some(x => x.id === a.id) ? YO : ""), mod: modalidadDe(a), nivel: nivelActual(a) || "Sin nivel", prueba: !!(c && c.g.estado === "prueba"), con: c ? nombresY(c.otros.map(nombreCompleto)) : "" }; });
+}
+function vInformes(){
+  const d = datosInforme(), profs = [YO, ...profesoras().map(p => p.id)];
+  const cuenta = f => d.filter(f).length;
+  const barra = (n, max, color) => `<span class="bar"><b style="width:${max ? Math.round(n / max * 100) : 0}%;background:${color}"></b></span>`;
+  const porProf = profs.map(id => ({ id, n: cuenta(x => x.prof === id), ind: cuenta(x => x.prof === id && x.mod === "individual"), par: cuenta(x => x.prof === id && x.mod === "pareja"), gru: cuenta(x => x.prof === id && x.mod.startsWith("grupo")) })).filter(x => x.n);
+  const maxP = Math.max(1, ...porProf.map(x => x.n));
+  const niveles = [...NIVELES, "Sin nivel"].map(n => ({ n, c: cuenta(x => x.nivel === n) })).filter(x => x.c), maxN = Math.max(1, ...niveles.map(x => x.c));
+  const g = gruposVivos(), parejas = g.filter(x => x.tipo === "pareja"), grupos = g.filter(x => x.tipo !== "pareja");
+  const pend = alumnadoIrene().filter(a => a.estado === "pendiente" || (a.estado === "activo" && !asignacionActual(a.id) && !misAlumnos().some(x => x.id === a.id)));
+  // disponibilidad de los alumnos sin pareja ni grupo, por día
+  const libres = new Set(d.filter(x => x.mod === "individual" && !x.a.soloIndividual).map(x => x.a.id));
+  const dias = [1, 2, 3, 4, 5, 6, 7].map(dia => ({ dia, c: (S.rincon.disponibilidad || []).filter(x => libres.has(x.id) && (x.franjas || []).some(f => f.dia === dia)).length }));
+  const maxD = Math.max(1, ...dias.map(x => x.c));
+  // matrícula: altas por mes (12 meses)
+  const hoyMes = mesKey(new Date()), meses = Array.from({ length: 12 }, (_, i) => sumarMes(hoyMes, i - 11));
+  const altas = meses.map(mm => alumnadoIrene().filter(a => a.creadoEn && mesKey(new Date(a.creadoEn)) === mm).length), maxA = Math.max(1, ...altas);
+  const carga = cargaProfesores().filter(x => x.cap);
+  return `${aviso()}
+  ${headCoord("Informes", "Spanish with Irene: alumnado activo de todas las profesoras, incluidos tus alumnos.", `<button class="btn" type="button" id="csvAlumnado">Descargar alumnado (CSV)</button>`)}
+  <div class="ledger">
+    <div><span class="v">${d.length}</span><span class="l">Alumnos</span></div>
+    <div><span class="v">${cuenta(x => x.mod === "individual")}</span><span class="l">Individuales</span></div>
+    <div><span class="v">${parejas.length}</span><span class="l">Parejas</span></div>
+    <div><span class="v">${grupos.length}</span><span class="l">Grupos</span></div>
+    <div class="warn"><span class="v">${cuenta(x => x.prueba)}</span><span class="l">Alumnos en prueba</span></div>
+    <div class="urg"><span class="v">${pend.length}</span><span class="l">Pendientes de asignación</span></div>
+  </div>
+  <div class="cols">
+    <section class="section"><header><h2>Alumnos por profesora</h2></header>
+      <div class="load">${porProf.map(x => `<div class="row"><span>${etiquetaProf(x.id)}</span>${barra(x.n, maxP, colorProf(x.id))}<span class="num">${x.n}</span></div><p class="muted" style="font-size:.78rem;margin:-6px 0 4px">${x.ind} individual · ${x.par} en pareja · ${x.gru} en grupo</p>`).join("") || `<p class="empty">Sin datos.</p>`}</div></section>
+    <section class="section"><header><h2>Alumnos por nivel</h2></header>
+      <div class="load">${niveles.map(x => `<div class="row"><span>${x.n}</span>${barra(x.c, maxN, "var(--oliva)")}<span class="num">${x.c}</span></div>`).join("") || `<p class="empty">Sin datos.</p>`}</div></section>
+  </div>
+  <div class="cols">
+    <section class="section"><header><h2>Disponibilidad de alumnos sin pareja</h2><span class="muted" style="font-size:.8rem">por día</span></header>
+      <div class="load">${dias.map(x => `<div class="row"><span>${DIAS[x.dia]}</span>${barra(x.c, maxD, "var(--terracota)")}<span class="num">${x.c}</span></div>`).join("")}</div>
+      <p class="note">Los días con más alumnos libres son los mejores para formar nuevas parejas o grupos.</p></section>
+    <section class="section"><header><h2>Ocupación del profesorado</h2></header>
+      ${carga.length ? `<div class="load">${carga.map(x => `<div class="row"><span>${etiquetaProf(x.p.id)}</span>${barra(x.n, x.cap, x.lleno ? "var(--terracota)" : colorProf(x.p.id))}<span class="num">${x.n}/${x.cap}</span></div>`).join("")}</div>` : `<p class="empty">Indica un máximo de alumnos en la ficha de cada profesora para ver su ocupación.</p>`}</section>
+  </div>
+  <section class="section chart"><header><h2>Evolución de la matrícula</h2><span class="muted" style="font-size:.8rem">altas por mes en Mi rincón de profe</span></header>
+    <div class="load">${meses.map((mm, i) => `<div class="row"><span>${cap(MN[Number(mm.slice(5)) - 1].slice(0, 3))} ${mm.slice(2, 4)}</span>${barra(altas[i], maxA, "var(--oliva)")}<span class="num">${altas[i]}</span></div>`).join("")}</div></section>
+  ${pend.length ? `<section class="section"><header><h2>Pendientes de asignación</h2></header><ul class="alerts">${pend.map(a => `<li><span class="dot urgent"></span><div><b>${esc(nombreCompleto(a))}</b><small>${esc(nivelActual(a) || "Sin nivel")}${textoFranjas(disponibilidadDe(a.id)) ? " · " + esc(textoFranjas(disponibilidadDe(a.id))) : ""}</small></div><span></span></li>`).join("")}</ul></section>` : ""}`;
+}
+function csvAlumnado(){
+  const filas = [["Alumno", "Profesora", "Nivel", "Modalidad", "Con", "En prueba", "Estado", "Edad", "Disponibilidad"]];
+  for (const x of datosInforme().sort((a, b) => nombreCompleto(a.a).localeCompare(nombreCompleto(b.a), "es")))
+    filas.push([nombreCompleto(x.a), x.prof ? nombreProf(x.prof) : "", x.nivel, modLabel(x.mod), x.con, x.prueba ? "sí" : "", ESTADOS_ALUMNO[x.a.estado] || "", x.a.edad ?? "", textoFranjas(disponibilidadDe(x.a.id))]);
+  csvDescarga(`alumnado-irene-${hoyK()}.csv`, filas);
+}
+
 const PEND = {
   "coord-horarios": ["Jefa de estudios", "Horarios y asignaciones", "Horarios, huecos libres e incompatibilidades."],
   "coord-seguimiento": ["Jefa de estudios", "Seguimiento académico", "Evolución del alumnado y quién necesita seguimiento."],
-  "coord-incidencias": ["Jefa de estudios", "Incidencias", "Registro de incidencias con prioridad, estado y solución."],
-  "coord-informes": ["Jefa de estudios", "Informes", "Informes de coordinación exportables."],
   "conf-niveles": ["Configuración", "Niveles", "A1, A2 y B1."],
   "conf-modalidades": ["Configuración", "Modalidades", "Individual, pareja (en la agenda, «Workshop») y grupo."],
   "conf-estados": ["Configuración", "Estados", "Estados de alumnos, packs y clases."]
@@ -1488,6 +1612,7 @@ function conectarTabsFicha(a){
   }
   const ne = root.querySelector("#nuevaEval"); if (ne) ne.onclick = () => formEvaluacion(a);
   const ec = root.querySelector("#editCoord"); if (ec) ec.onclick = () => formAlumnoCoord(a);
+  const ia = root.querySelector("#incAlumno"); if (ia) ia.onclick = () => formIncidencia(null, { alumnoId: a.id, profesorId: (asignacionActual(a.id) || {}).profesorId || "" });
   root.querySelectorAll("[data-editeval]").forEach(b => b.onclick = () => formEvaluacion(a, evaluacionesDe(a.id).find(e => e.id === b.dataset.editeval)));
   root.querySelectorAll("[data-borraeval]").forEach(b => b.onclick = () => confirmar("Eliminar evaluación", "Se borrará esta evaluación. No se puede deshacer.", "Eliminar",
     motivo => guardar([{ coleccion: "evaluaciones", id: b.dataset.borraeval, datos: null }], motivo || "Eliminar evaluación", "Evaluación eliminada."), true));
@@ -1688,6 +1813,8 @@ function tabCoordinacion(a){
     </dl>
     ${a.observacionesCoord ? `<p class="note">${esc(a.observacionesCoord)}</p>` : ""}
     ${puedeEscribir() ? `<button class="btn sm" type="button" id="editCoord" style="align-self:flex-start">Editar coordinación</button>` : ""}
+    ${(() => { const inc = (S.rincon.incidencias || []).filter(i => i.alumnoId === a.id); return `<section class="section"><header><h3>Incidencias</h3>${puedeEscribir() ? `<button class="link" type="button" id="incAlumno">+ Nueva</button>` : ""}</header>
+      ${inc.length ? `<ul class="hist">${inc.map(i => `<li><span class="num">${fechaCorta(i.fecha)}</span><span>${esc(i.descripcion.slice(0, 70))}</span><span class="pill ${ESTADOS_INC[i.estado]?.[1] || "mute"}">${ESTADOS_INC[i.estado]?.[0] || ""}</span></li>`).join("")}</ul>` : `<p class="empty">Sin incidencias.</p>`}</section>`; })()}
     <section class="section"><header><h3>Historial de profesores</h3></header>
       ${hist.length ? `<ul class="hist">${hist.map(x => `<li><span class="num">${x.desde ? fechaCorta(x.desde) : "—"}</span><span>${esc(nombreProf(x.profesorId))}</span><span class="muted">${vigente(x) ? "Actual" : "hasta " + fechaCorta(x.hasta)}</span></li>`).join("")}</ul>` : `<p class="empty">Sin asignaciones.</p>`}</section>`;
 }
@@ -1811,7 +1938,7 @@ function pintarFicha(forzar = false){
 
 /* ================= router y pantallas ================= */
 const VISTAS = { inicio: vInicio, calendario: vCalendario, "profe-resumen": vProfeResumen, "profe-alumnos": vProfeAlumnos, "profe-vincular": vVincular,
-  "profe-historial": vHistorial, "conf-tipos": vTipos, "conf-academias": vAcademias, "profe-packs": vPacks, "conf-preferencias": vPreferencias, "profe-factura": vFactura, "profe-seguimiento": vSeguimiento, "profe-actividad": vActividad, "profe-perfiles": vPerfiles, "coord-resumen": vCoordResumen, "coord-alumnado": vAlumnado, "coord-profesorado": vProfesorado, "coord-matching": vMatching, "coord-grupos": vGrupos };
+  "profe-historial": vHistorial, "conf-tipos": vTipos, "conf-academias": vAcademias, "profe-packs": vPacks, "conf-preferencias": vPreferencias, "profe-factura": vFactura, "profe-seguimiento": vSeguimiento, "profe-actividad": vActividad, "profe-perfiles": vPerfiles, "coord-resumen": vCoordResumen, "coord-alumnado": vAlumnado, "coord-profesorado": vProfesorado, "coord-matching": vMatching, "coord-grupos": vGrupos, "coord-incidencias": vIncidencias, "coord-informes": vInformes };
 
 /** Agrupa los datos que llegan de golpe (por ejemplo al volver a la ventana) en un solo redibujado. */
 let renderPendiente = false;
@@ -1884,6 +2011,10 @@ function pintar(){
   const csv = v.querySelector("#csv"); if (csv) csv.onclick = descargarCSV;
   v.querySelectorAll("[data-fichapk]").forEach(b => b.onclick = () => abrirFicha(b.dataset.fichapk, "packs"));
   v.querySelectorAll("[data-clase]").forEach(tr => { tr.onclick = () => formClase(tr.dataset.clase); tr.onkeydown = e => { if (e.key === "Enter") formClase(tr.dataset.clase); }; });
+  const ni = v.querySelector("#nuevaInc"); if (ni) ni.onclick = () => formIncidencia(null);
+  v.querySelectorAll("[data-inc]").forEach(tr => { const f = () => formIncidencia((S.rincon.incidencias || []).find(i => i.id === tr.dataset.inc)); tr.onclick = f; tr.onkeydown = e => { if (e.key === "Enter") f(); }; });
+  [["iestado", "estado"], ["icat", "cat"], ["iprof", "prof"]].forEach(([id, k]) => { const el = v.querySelector("#" + id); if (el) el.onchange = () => { fInc[k] = el.value; render(); }; });
+  const ca = v.querySelector("#csvAlumnado"); if (ca) ca.onclick = csvAlumnado;
   v.querySelectorAll("[data-gprof]").forEach(b => b.onclick = () => { gProf = b.dataset.gprof; render(); });
   v.querySelectorAll("[data-gfil]").forEach(b => b.onclick = () => { gFiltro = b.dataset.gfil; render(); });
   const rg = v.querySelector("#registrarGrupo"); if (rg) rg.onclick = () => formCambiar({ manual: true, miembros: [] });
@@ -1933,7 +2064,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-29a");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-29b");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -1952,7 +2083,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-29a");
+    D = await import("./datos.js?v=2026-11-29b");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
