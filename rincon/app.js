@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-29e";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29e";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29e";
+export const VERSION = "2026-11-29f";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29f";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29f";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -107,7 +107,7 @@ function nav(){
   return [
     { title: "General", items: [["inicio", "Dashboard", "home"], ["calendario", "Calendario", "cal"]] },
     { title: "Mi espacio de profe", space: "profe", items: [
-      ["profe-resumen", "Resumen docente", "sun"], ["profe-alumnos", "Mis alumnos", "users"], ["profe-perfiles", "Perfiles", "card"], ["profe-vincular", "Nombres sin vincular", "link", m.sinVincular.length],
+      ["profe-resumen", "Resumen docente", "sun"], ["profe-alumnos", "Mis alumnos", "users"], ["profe-perfiles", "Perfiles", "card"], ["profe-vincular", "Nombres sin vincular", "link", m.sinVincular.filter(x => pasaFiltroPriv(x.academiaId)).length],
       ["profe-packs", "Packs y renovaciones", "layers"], ["profe-historial", "Historial de clases", "hist"],
       ["profe-actividad", "Mi actividad docente", "chart"], ["profe-factura", "Factura del mes", "receipt"]] },
     { title: "Jefa de estudios", space: "coord", items: [
@@ -119,7 +119,7 @@ function nav(){
   ];
 }
 function renderNav(cur){
-  $("#nav").innerHTML = `<a class="nav agenda-link" href="./" target="_blank" rel="noopener">${ic("cal")}<span>Mi agenda</span><span class="ext" aria-hidden="true">↗</span></a>` + nav().map(g => `<div class="navgrp"${g.space ? ` data-space="${g.space}"` : ""}>
+  $("#nav").innerHTML = (modoPrivado ? "" : `<a class="nav agenda-link" href="./" target="_blank" rel="noopener">${ic("cal")}<span>Mi agenda</span><span class="ext" aria-hidden="true">↗</span></a>`) + nav().map(g => `<div class="navgrp"${g.space ? ` data-space="${g.space}"` : ""}>
     <span class="eyebrow">${esc(g.title)}</span>
     ${g.items.map(([id, label, icon, badge]) => `<a class="nav" href="#${id}" style="--accent:var(${g.space === "coord" ? "--oliva" : "--burdeos"})"${id === cur ? ' aria-current="page"' : ""}>${ic(icon)}<span>${esc(label)}</span>${badge ? `<span class="badge">${badge}</span>` : ""}</a>`).join("")}
   </div>`).join("") + `<span class="version">Versión ${VERSION}</span>` + (S.sesion === "dentro" ? `<button class="nav" type="button" id="logout">${ic("out")}<span>Cerrar sesión</span></button>` : "");
@@ -130,9 +130,15 @@ function renderNav(cur){
 /* ================= filtro de academia ================= */
 let acFilter = "todas";
 try { acFilter = localStorage.getItem("rincon-ac") || "todas"; } catch (e) {}
-const acSeg = () => `<div class="seg" role="group" aria-label="Filtrar por academia">
+/** Modo compartir pantalla: oculta todo lo que no sea Spanish with Irene. */
+let modoPrivado = false;
+try { modoPrivado = localStorage.getItem("rincon-privado") === "1"; } catch (e) {}
+const acEf = () => modoPrivado ? "spanish-with-irene" : acFilter;
+const acSeg = () => modoPrivado ? "" : `<div class="seg" role="group" aria-label="Filtrar por academia">
   ${[["todas", "Todas"], ["lsi-karmele", "LSI Karmele"], ["spanish-with-irene", "Spanish with Irene"]].map(([v, l]) => `<button type="button" data-ac="${v}" aria-pressed="${acFilter === v}">${l}</button>`).join("")}</div>`;
-const pasaFiltro = academiaId => acFilter === "todas" || academiaId === acFilter;
+const pasaFiltro = academiaId => acEf() === "todas" || academiaId === acEf();
+/** Solo oculta en modo compartir (para el Dashboard y el Calendario, que no usan el filtro de academia). */
+const pasaFiltroPriv = academiaId => !modoPrivado || academiaId === "spanish-with-irene";
 
 /* ================= piezas comunes ================= */
 const head = (eyebrow, title, intro, side = "", color = "") => `<div class="head"><div><span class="eyebrow"${color ? ` style="color:${color}"` : ""}>${esc(eyebrow)}</span><h1>${esc(title)}</h1>${intro ? `<p>${intro}</p>` : ""}</div>${side}</div>`;
@@ -157,8 +163,8 @@ function chartMeses(fin = mesKey(new Date()), n = 6){
   const m = modelo(), hoyMes = fin;
   const meses = Array.from({ length: n }, (_, i) => sumarMes(hoyMes, i - (n - 1)));
   const cuenta = (mes, ac) => m.sesiones.filter(s => s.pasada && s.academiaId === ac && s.ev.date.slice(0, 7) === mes).length;
-  const lsi = meses.map(x => acFilter === "spanish-with-irene" ? 0 : cuenta(x, "lsi-karmele"));
-  const ire = meses.map(x => acFilter === "lsi-karmele" ? 0 : cuenta(x, "spanish-with-irene"));
+  const lsi = meses.map(x => acEf() === "spanish-with-irene" ? 0 : cuenta(x, "lsi-karmele"));
+  const ire = meses.map(x => acEf() === "lsi-karmele" ? 0 : cuenta(x, "spanish-with-irene"));
   const max = Math.max(10, ...meses.map((_, i) => lsi[i] + ire[i]));
   const paso = max <= 20 ? 5 : max <= 60 ? 20 : 50, top = Math.ceil(max / paso) * paso;
   const W = 560, H = 210, L = 34, B = 26, T = 18, step = (W - L - 10) / meses.length, bw = Math.min(46, step * 0.7);
@@ -179,22 +185,25 @@ function chartMeses(fin = mesKey(new Date()), n = 6){
 const hoy0 = () => dayKey(new Date());
 function vInicio(){
   const m = modelo(), hoy = dayKey(new Date()), mes = mesKey(new Date());
-  const deHoy = m.sesiones.filter(s => s.ev.date === hoy);
+  const deHoy = m.sesiones.filter(s => s.ev.date === hoy && pasaFiltroPriv(s.academiaId));
   const delMes = m.sesiones.filter(s => s.pasada && s.ev.date.slice(0, 7) === mes);
   const fichas = (S.rincon.alumnos || []).length;
   const avisos = [];
-  if (m.sinVincular.length) avisos.push({ cls: "info", t: `${plural(m.sinVincular.length, "nombre", "nombres")} de la agenda sin vincular`, s: "No descuentan de ningún pack hasta que los vincules a una ficha.", go: "profe-vincular" });
+  const svP = m.sinVincular.filter(x => pasaFiltroPriv(x.academiaId));
+  if (svP.length) avisos.push({ cls: "info", t: `${plural(svP.length, "nombre", "nombres")} de la agenda sin vincular`, s: "No descuentan de ningún pack hasta que los vincules a una ficha.", go: "profe-vincular" });
   for (const [id, st] of m.porAlumno) {
     const a = st.alumno;
+    if (!pasaFiltroPriv(a.academiaId)) continue;
     if (st.sinPack.length && a.modoPago !== "por_clase") avisos.push({ cls: "urgent", t: a.nombre, s: plural(st.sinPack.length, "clase dada sin pack", "clases dadas sin pack"), go: "profe-packs" });
     if (st.pendienteRenovar) avisos.push({ cls: "urgent", t: a.nombre, s: "Pack terminado. ¿Renueva?", go: "profe-packs" });
     else if (st.actual && ["urgente", "renovar"].includes(st.actual.estado)) avisos.push({ cls: st.actual.estado === "urgente" ? "urgent" : "", t: a.nombre, s: `${st.actual.restantes === 1 ? "Queda 1 clase" : "Quedan " + st.actual.restantes + " clases"} del ${st.actual.pack.nombre || "pack"}` });
     void id;
   }
-  { const hoy = hoy0(), en14 = dayKey(new Date(Date.now() + 14 * 864e5)), mios = new Map(misAlumnos().map(x => [x.id, x]));
+  { const hoy = hoy0(), en14 = dayKey(new Date(Date.now() + 14 * 864e5)), mios = new Map(misAlumnos().filter(x => pasaFiltroPriv(x.academiaId)).map(x => [x.id, x]));
     for (const x of (S.rincon.ausencias || []).filter(x => mios.has(x.alumnoId) && finAus(x) >= hoy && x.desde <= en14).sort((a, b) => a.desde < b.desde ? -1 : 1))
       avisos.push({ cls: "info", t: `${nombreCompleto(mios.get(x.alumnoId))}: ${x.desde <= hoy ? "ausente ahora" : "ausencia próxima"}`, s: textoAus(x) + (x.nota ? " · " + x.nota : ""), go: "profe-alumnos" }); }
-  const motor = m.avisos.filter(a => ["recuperacion", "duplicado", "huerfano"].includes(a.tipo));
+  const evAc = new Map(m.sesiones.map(x => [x.ev.id, x.academiaId]));
+  const motor = m.avisos.filter(a => ["recuperacion", "duplicado", "huerfano"].includes(a.tipo) && (!modoPrivado || evAc.get(a.eventId) === "spanish-with-irene"));
   if (motor.length) avisos.push({ cls: "", t: plural(motor.length, "aviso en el historial", "avisos en el historial"), s: [...new Set(motor.map(a => a.texto))].slice(0, 2).join(" · "), go: "profe-historial" });
   const tipos = academias();
   if (tipos.some(a => !a.tiposAgenda.length)) avisos.push({ cls: "urgent", t: "Falta un tipo de clase", s: `No encuentro en tu agenda el tipo de ${tipos.filter(a => !a.tiposAgenda.length).map(a => a.nombre).join(" ni de ")}.`, go: "conf-tipos" });
@@ -204,8 +213,8 @@ function vInicio(){
     avisos.length ? `Tienes ${plural(avisos.length, "aviso", "avisos")} que conviene revisar.` : "Todo en orden.")}
   <div class="spaces">
     <div class="space profe">
-      <div class="t"><div><span class="eyebrow">Mis alumnos · ${acFilter === "todas" ? "LSI e Irene" : esc(acad(acFilter).nombre)}</span><h2>Mi espacio de profe</h2></div></div>
-      <div class="seg sm" role="group" aria-label="Academia">${[["todas", "Todas"], ["spanish-with-irene", "Spanish with Irene"], ["lsi-karmele", "LSI"]].map(([v, l]) => `<button type="button" data-ac="${v}" aria-pressed="${acFilter === v}">${l}</button>`).join("")}</div>
+      <div class="t"><div><span class="eyebrow">Mis alumnos · ${acEf() === "todas" ? "LSI e Irene" : esc(acad(acEf()).nombre)}</span><h2>Mi espacio de profe</h2></div></div>
+      ${modoPrivado ? "" : `<div class="seg sm" role="group" aria-label="Academia">${[["todas", "Todas"], ["spanish-with-irene", "Spanish with Irene"], ["lsi-karmele", "LSI"]].map(([v, l]) => `<button type="button" data-ac="${v}" aria-pressed="${acFilter === v}">${l}</button>`).join("")}</div>`}
       <div class="figs"><div><b>${delMes.filter(s => pasaFiltro(s.academiaId)).length}</b><span>clases dadas en ${MN[d.getMonth()]}</span></div><div><b>${misAlumnos().filter(a => pasaFiltro(a.academiaId)).length}</b><span>fichas de alumnos</span></div><div><b>${m.sinVincular.filter(x => pasaFiltro(x.academiaId)).length}</b><span>nombres sin vincular</span></div></div>
       <button class="go" type="button" data-go="profe-resumen">Entrar</button>
       <svg class="art" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="var(--burdeos)" stroke-width="1.4"><path d="M18 72c11-6 21-6 32 0 11-6 21-6 32 0V34c-11-6-21-6-32 0-11-6-21-6-32 0z"/><path d="M50 34v38M26 44h16M26 52h16M58 44h16M58 52h12"/></svg>
@@ -250,7 +259,7 @@ function vProfeResumen(){
     <div><span class="v">${restantes}</span><span class="l">Clases restantes en total</span></div>
   </div>
   <div class="cols">
-    <section class="section chart"><header><h2>Clases impartidas por mes</h2><div class="legend">${acFilter !== "spanish-with-irene" ? '<span><i style="background:var(--oliva)"></i>LSI</span>' : ""}${acFilter !== "lsi-karmele" ? '<span><i style="background:var(--burdeos)"></i>Irene</span>' : ""}</div></header>${chartMeses()}</section>
+    <section class="section chart"><header><h2>Clases impartidas por mes</h2><div class="legend">${acEf() !== "spanish-with-irene" ? '<span><i style="background:var(--oliva)"></i>LSI</span>' : ""}${acEf() !== "lsi-karmele" ? '<span><i style="background:var(--burdeos)"></i>Irene</span>' : ""}</div></header>${chartMeses()}</section>
     <section class="section"><header><h2>Próximas renovaciones</h2><button class="link" type="button" data-go="profe-packs">Ver packs</button></header>
       ${porRenovar.length + terminados.length ? `<ul class="alerts">${[...porRenovar, ...terminados].map(x => `<li><span class="dot ${x.actual && x.actual.estado === "renovar" ? "" : "urgent"}"></span><div><b>${esc(x.alumno.nombre)}</b><small>${x.pendienteRenovar ? "Terminado" : plural(x.actual.restantes, "clase restante", "clases restantes")}</small></div>${chip(x.alumno.academiaId)}</li>`).join("")}</ul>`
         : `<p class="empty">${al.length ? "Ningún pack está a punto de terminar." : `Cuando crees las fichas y sus packs, aquí verás quién tiene que renovar. Ahora mismo hay ${plural(sv.length, "nombre", "nombres")} de la agenda esperando ficha.`}</p>`}
@@ -325,7 +334,7 @@ function vHistorial(){
 
 function vCalendario(){
   const m = modelo(), hoy = dayKey(new Date());
-  const prox = m.sesiones.filter(s => s.ev.date >= hoy).slice(0, 8);
+  const prox = m.sesiones.filter(s => s.ev.date >= hoy && pasaFiltroPriv(s.academiaId)).slice(0, 8);
   const ignorados = tiposAgenda().filter(t => !academias().some(a => a.tiposAgenda.includes(t.id)));
   return `${aviso()}
   ${head("General", "Calendario", "Tu agenda sigue siendo el único sitio donde apuntas las clases. Mi rincón de profe las lee en tiempo real y no crea un calendario nuevo.")}
@@ -334,7 +343,7 @@ function vCalendario(){
       ${prox.length ? `<ul class="today">${prox.map(s => `<li><time>${s.ev.date === hoy ? esc(s.ev.start) : fechaCorta(s.ev.date)}</time><div><b>${esc(s.ev.title)}</b><small>${s.ev.date === hoy ? "Hoy" : esc(s.ev.start)} · ${duracion(s.ev)} min</small></div>${chip(s.academiaId)}</li>`).join("")}</ul>` : `<p class="empty">No hay clases próximas de LSI ni de Irene.</p>`}</section>
     <section class="section"><header><h2>Qué se lee de la agenda</h2></header>
       <ul class="alerts">
-        ${academias().map(a => `<li><span class="dot info"></span><div><b>${esc(a.tiposAgenda.map(id => tiposAgenda().find(t => t.id === id)?.label || id).join(", ") || "Sin tipo")}</b><small>${esc(a.nombre)} · fecha, hora, duración y título</small></div><span></span></li>`).join("")}
+        ${academias().filter(a => pasaFiltroPriv(a.id)).map(a => `<li><span class="dot info"></span><div><b>${esc(a.tiposAgenda.map(id => tiposAgenda().find(t => t.id === id)?.label || id).join(", ") || "Sin tipo")}</b><small>${esc(a.nombre)} · fecha, hora, duración y título</small></div><span></span></li>`).join("")}
         <li><span class="dot"></span><div><b>${esc(ignorados.map(t => t.label).join(", ") || "Ningún otro tipo")}</b><small>Se ignoran por completo</small></div><span></span></li>
         <li><span class="dot coord"></span><div><b>Nada se escribe en la agenda</b><small>Asistencias y cancelaciones se guardarán aparte</small></div><span></span></li>
       </ul></section>
@@ -347,12 +356,12 @@ function vTipos(){
   return `${aviso()}
   ${head("Configuración", "Tipos de clase", "Qué tipos de tu agenda corresponden a cada academia. Todos los demás se ignoran.")}
   <div class="twrap"><table><thead><tr><th>Tipo en tu agenda</th><th class="n">Clases</th><th>Se usa en Mi rincón de profe como</th></tr></thead>
-    <tbody>${tipos.map(t => { const a = ac.find(x => x.tiposAgenda.includes(t.id));
+    <tbody>${tipos.filter(t => { const a = ac.find(x => x.tiposAgenda.includes(t.id)); return !modoPrivado || (a && a.id === "spanish-with-irene"); }).map(t => { const a = ac.find(x => x.tiposAgenda.includes(t.id));
       return `<tr class="static"><td><span class="swatch" style="background:${/^#[0-9a-f]{6}$/i.test(t.color || "") ? t.color : "#6b7392"}"></span>${esc(t.label)}</td><td class="n">${usoTipo(t.id)}</td><td>${a ? chip(a.id) + " " + esc(a.nombre) : '<span class="muted">Se ignora</span>'}</td></tr>`; }).join("")}</tbody></table></div>
   ${ac.some(a => a.detectado) ? `<p class="note">${ac.every(a => a.tiposAgenda.length) ? "Detectado automáticamente por el nombre del tipo. Al confirmarlo queda guardado por su identificador, así que renombrar el tipo en la agenda no romperá nada. También se guardan las tarifas y los avisos de 3 y 1 clases." : "No encuentro alguno de los tipos. Revisa que en tu agenda se llamen «Clases (LSI)» y «Clases (Irene)»."}</p>
     ${puedeEscribir() && ac.every(a => a.tiposAgenda.length) ? `<button class="btn primary" type="button" id="confirmarTipos" style="align-self:flex-start">Confirmar y guardar la configuración</button>` : ""}`
     : `<p class="note">Configuración guardada. Renombrar estos tipos en la agenda no rompe nada; borrarlos sí, porque la agenda pasaría sus clases a otro tipo.</p>`}
-  <p class="muted" style="font-size:.85rem">${plural(m.eventos.length, "clase", "clases")} de LSI e Irene leídas de la agenda en total.</p>`;
+  <p class="muted" style="font-size:.85rem">${plural(m.eventos.filter(e => pasaFiltroPriv(academiaDeEvento(e, academias()))).length, "clase", "clases")} de ${modoPrivado ? "Spanish with Irene" : "LSI e Irene"} leídas de la agenda en total.</p>`;
 }
 
 function vAcademias(){
@@ -364,10 +373,10 @@ function vAcademias(){
       <table class="rate"><thead><tr><th>Lo que cobro</th><th class="n">Clases 1–12</th><th class="n">Desde la 13</th></tr></thead>
         <tbody><tr><td>Individual</td><td class="n">17 €</td><td class="n">19 €</td></tr><tr><td>Pareja (clase entera)</td><td class="n">21 €</td><td class="n">23 €</td></tr></tbody></table>
       <p class="muted" style="font-size:.82rem">El contador de tarifa es acumulado por alumno. En pareja, si uno ya pasó de 12, se cobran 23 €.</p></article>
-    <article class="lsi"><h2 style="color:var(--oliva)">LSI Karmele</h2>
+    ${modoPrivado ? "" : `<article class="lsi"><h2 style="color:var(--oliva)">LSI Karmele</h2>
       <dl><dt>Tipo en la agenda</dt><dd>Clases (LSI)</dd><dt>Espacios</dt><dd>Mi espacio de profe</dd><dt>Packs habituales</dt><dd>10 clases</dd><dt>Facturación</dt><dd>A principio de mes</dd></dl>
       <table class="rate"><thead><tr><th>Lo que cobro</th><th class="n">Importe</th><th>Cuándo</th></tr></thead>
-        <tbody><tr><td>Pack adultos (10)</td><td class="n">180 €</td><td>Mes de compra</td></tr><tr><td>Pack apoyo (10)</td><td class="n">190 €</td><td>Mes de compra</td></tr><tr><td>Clase suelta 60 min</td><td class="n">19 €</td><td>Mes de la clase</td></tr><tr><td>Clase suelta 45 min</td><td class="n">15 €</td><td>Mes de la clase</td></tr></tbody></table></article>
+        <tbody><tr><td>Pack adultos (10)</td><td class="n">180 €</td><td>Mes de compra</td></tr><tr><td>Pack apoyo (10)</td><td class="n">190 €</td><td>Mes de compra</td></tr><tr><td>Clase suelta 60 min</td><td class="n">19 €</td><td>Mes de la clase</td></tr><tr><td>Clase suelta 45 min</td><td class="n">15 €</td><td>Mes de la clase</td></tr></tbody></table></article>`}
   </div>`;
 }
 
@@ -425,6 +434,7 @@ function datosFactura(){
 }
 const euros = n => n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 function vFactura(){
+  if (modoPrivado) acFactura = "spanish-with-irene";
   const f = datosFactura(), irene = acFactura === "spanish-with-irene";
   const porPersona = new Map();
   for (const l of f.lineas) { const k = l.detalle.replace(/ \(\d+\.ª\)/g, ""); const x = porPersona.get(k) || { n: 0, total: 0 }; x.n++; x.total += l.importe; porPersona.set(k, x); }
@@ -432,7 +442,7 @@ function vFactura(){
   const packsL = f.lineas.filter(l => l.packId), sueltas = f.lineas.filter(l => !l.packId);
   return `${aviso()}
   ${head("Mi espacio de profe", "Factura del mes", irene ? "Las clases dadas en el mes, a 17/19 € individual y 21/23 € en pareja según el número de clases de cada alumno." : "Los packs comprados en el mes y las clases sueltas dadas en el mes.", `<div class="seg" role="group" aria-label="Academia">
-    <button type="button" data-fac="spanish-with-irene" aria-pressed="${irene}">Spanish with Irene</button><button type="button" data-fac="lsi-karmele" aria-pressed="${!irene}">LSI Karmele</button></div>`, "var(--burdeos)")}
+    <button type="button" data-fac="spanish-with-irene" aria-pressed="${irene}">Spanish with Irene</button>${modoPrivado ? "" : `<button type="button" data-fac="lsi-karmele" aria-pressed="${!irene}">LSI Karmele</button>`}</div>`, "var(--burdeos)")}
   <div class="tools"><div class="monthnav"><button class="iconbtn" type="button" data-mesf="-1" aria-label="Mes anterior">${ic("left")}</button><b>${cap(mesNombre(mesFactura))}</b><button class="iconbtn" type="button" data-mesf="1" aria-label="Mes siguiente">${ic("right")}</button></div>
     ${f.lineas.length ? `<button class="btn" type="button" id="csv">Descargar CSV</button>` : ""}</div>
   <div class="ledger">
@@ -513,11 +523,11 @@ function vActividad(){
     <div><span class="v">${canceladas}</span><span class="l">Cancelaciones</span></div>
   </div>
   <div class="cols">
-    <section class="section chart"><header><h2>Evolución de los últimos 12 meses</h2><div class="legend">${acFilter !== "spanish-with-irene" ? '<span><i style="background:var(--oliva)"></i>LSI</span>' : ""}${acFilter !== "lsi-karmele" ? '<span><i style="background:var(--burdeos)"></i>Irene</span>' : ""}</div></header>${chartMeses(mesAct, 12)}</section>
+    <section class="section chart"><header><h2>Evolución de los últimos 12 meses</h2><div class="legend">${acEf() !== "spanish-with-irene" ? '<span><i style="background:var(--oliva)"></i>LSI</span>' : ""}${acEf() !== "lsi-karmele" ? '<span><i style="background:var(--burdeos)"></i>Irene</span>' : ""}</div></header>${chartMeses(mesAct, 12)}</section>
     <section class="section"><header><h2>En ${esc(mesNombre(mesAct))}</h2></header>
       <ul class="alerts">
-        ${acFilter !== "lsi-karmele" ? `<li><span class="dot" style="background:var(--burdeos)"></span><div><b>${porAc("spanish-with-irene")} clases</b><small>Spanish with Irene</small></div><span></span></li>` : ""}
-        ${acFilter !== "spanish-with-irene" ? `<li><span class="dot" style="background:var(--oliva)"></span><div><b>${porAc("lsi-karmele")} clases</b><small>LSI Karmele</small></div><span></span></li>` : ""}
+        ${acEf() !== "lsi-karmele" ? `<li><span class="dot" style="background:var(--burdeos)"></span><div><b>${porAc("spanish-with-irene")} clases</b><small>Spanish with Irene</small></div><span></span></li>` : ""}
+        ${acEf() !== "spanish-with-irene" ? `<li><span class="dot" style="background:var(--oliva)"></span><div><b>${porAc("lsi-karmele")} clases</b><small>LSI Karmele</small></div><span></span></li>` : ""}
         <li><span class="dot urgent"></span><div><b>${plural(terminados, "pack terminado", "packs terminados")}</b><small>Su última clase fue este mes</small></div><span></span></li>
         <li><span class="dot info"></span><div><b>${plural(renov, "renovación", "renovaciones")}</b><small>Packs renovados este mes</small></div><span></span></li>
       </ul></section>
@@ -2007,12 +2017,19 @@ function programarRender(){
   renderPendiente = true;
   requestAnimationFrame(() => { renderPendiente = false; render(); });   // con la ventana minimizada espera a que vuelva
 }
+function pintarBarra(){
+  const t = $("#topinfo"); if (!t) return;
+  t.innerHTML = `<button type="button" class="privado${modoPrivado ? " on" : ""}" id="privado" aria-pressed="${modoPrivado}"><span class="sw"><i></i></span>${modoPrivado ? "Modo compartir: solo Spanish with Irene" : "Modo compartir pantalla"}</button>`;
+  $("#privado").onclick = () => { modoPrivado = !modoPrivado; flashMsg = ""; try { localStorage.setItem("rincon-privado", modoPrivado ? "1" : "0"); } catch (e) {} if (fichaAbierta) cerrarFicha(); cerrarModal(); render(); };
+  document.body.classList.toggle("privado-on", modoPrivado);
+}
 function render(){
   const act = document.activeElement, foco = act && act.id && $("#view") && $("#view").contains(act) ? { id: act.id, ini: act.selectionStart, fin: act.selectionEnd } : null;
   pintar();
   if (foco) { const n = document.getElementById(foco.id); if (n && n !== document.activeElement) { n.focus(); try { if (foco.ini != null) n.setSelectionRange(foco.ini, foco.fin); } catch (e) {} } }
 }
 function pintar(){
+  pintarBarra();
   const app = $("#app"), login = $("#login"), boot = $("#boot");
   boot.hidden = !(S.sesion === "cargando" || ((S.sesion === "dentro" || S.sesion === "demo") && !S.agenda && !S.agendaError));
   login.hidden = S.sesion !== "fuera";
@@ -2022,7 +2039,11 @@ function pintar(){
   if (!VISTAS[id] && !PEND[id]) id = "inicio";
   renderNav(id);
   const v = $("#view");
-  v.innerHTML = VISTAS[id] ? VISTAS[id]() : vPend(id);
+  let html = VISTAS[id] ? VISTAS[id]() : vPend(id);
+  // Modo compartir: las frases fijas que nombran LSI pasan a hablar solo de Spanish with Irene.
+  if (modoPrivado) html = html.replace(/LSI Karmele y Spanish with Irene/g, "Spanish with Irene").replace(/de LSI ni de Irene/g, "de Spanish with Irene")
+    .replace(/LSI e Irene/g, "Spanish with Irene").replace(/LSI y de Irene/g, "Spanish with Irene");
+  v.innerHTML = html;
   v.style.setProperty("--accent", id.startsWith("coord") ? "var(--oliva)" : "var(--burdeos)");
   v.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { location.hash = b.dataset.go; });
   v.querySelectorAll("[data-ac]").forEach(b => b.onclick = () => { acFilter = b.dataset.ac; try { localStorage.setItem("rincon-ac", acFilter); } catch (e) {} render(); });
@@ -2125,7 +2146,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-29e");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-29f");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2144,7 +2165,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-29e");
+    D = await import("./datos.js?v=2026-11-29f");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";

@@ -418,3 +418,12 @@ tr.franja td:first-child{box-shadow:inset 4px 0 0 var(--pc)}
 .aus-cl{display:block;color:#3E5A6B;font-weight:600}
 .space .seg{align-self:flex-start;background:color-mix(in srgb,var(--surface) 70%,transparent)}
 .seg.sm button{padding:4px 11px;font-size:.8rem}
+
+/* ---------- modo compartir pantalla ---------- */
+.privado{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px 5px 6px;font-size:.82rem;font-weight:600;color:var(--muted)}
+.privado .sw{width:30px;height:18px;border-radius:99px;background:var(--line);position:relative;transition:background .15s}
+.privado .sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--surface);transition:left .15s}
+.privado.on{background:var(--burdeos);border-color:var(--burdeos);color:var(--surface)}
+.privado.on .sw{background:rgba(255,255,255,.35)}
+.privado.on .sw i{left:14px}
+@media (max-width:520px){ .top > .muted{display:none} }
