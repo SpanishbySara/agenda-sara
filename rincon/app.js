@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-29b";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29b";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29b";
+export const VERSION = "2026-11-29c";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29c";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29c";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -119,7 +119,7 @@ function nav(){
   ];
 }
 function renderNav(cur){
-  $("#nav").innerHTML = nav().map(g => `<div class="navgrp"${g.space ? ` data-space="${g.space}"` : ""}>
+  $("#nav").innerHTML = `<a class="nav agenda-link" href="./" target="_blank" rel="noopener">${ic("cal")}<span>Mi agenda</span><span class="ext" aria-hidden="true">↗</span></a>` + nav().map(g => `<div class="navgrp"${g.space ? ` data-space="${g.space}"` : ""}>
     <span class="eyebrow">${esc(g.title)}</span>
     ${g.items.map(([id, label, icon, badge]) => `<a class="nav" href="#${id}" style="--accent:var(${g.space === "coord" ? "--oliva" : "--burdeos"})"${id === cur ? ' aria-current="page"' : ""}>${ic(icon)}<span>${esc(label)}</span>${badge ? `<span class="badge">${badge}</span>` : ""}</a>`).join("")}
   </div>`).join("") + `<span class="version">Versión ${VERSION}</span>` + (S.sesion === "dentro" ? `<button class="nav" type="button" id="logout">${ic("out")}<span>Cerrar sesión</span></button>` : "");
@@ -696,7 +696,7 @@ function colorProf(id){
   const i = profesoras().findIndex(p => p.id === id);
   return i < 0 ? "var(--muted)" : COLORES_PROF[i % COLORES_PROF.length];
 }
-const etiquetaProf = id => `<span class="profe" style="--pc:${colorProf(id)}"><i></i>${esc(id ? nombreProf(id) : "Sin profesora")}</span>`;
+const etiquetaProf = id => `<span class="profe-tag" style="--pc:${colorProf(id)}"><i></i>${esc(id ? nombreProf(id) : "Sin profesora")}</span>`;
 const tipoGrupo = g => g.tipo === "pareja" ? "Pareja" : g.tamano ? `Grupo de ${g.tamano}` : `Grupo de ${(g.miembros || []).filter(m => !m.hasta).length}`;
 function tarjetaGrupo(g){
   const al = new Map(alumnadoIrene().map(a => [a.id, a]));
@@ -2064,7 +2064,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-29b");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-29c");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2083,7 +2083,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-29b");
+    D = await import("./datos.js?v=2026-11-29c");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
