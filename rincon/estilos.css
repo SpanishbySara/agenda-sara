@@ -416,3 +416,5 @@ tr.franja td:first-child{box-shadow:inset 4px 0 0 var(--pc)}
 .aus{display:inline-block;margin-left:8px;font-size:.7rem;font-weight:600;padding:1px 8px;border-radius:99px;background:#E4EDF2;color:#3E5A6B;vertical-align:middle}
 .aus.prox{background:var(--line-soft);color:var(--muted)}
 .aus-cl{display:block;color:#3E5A6B;font-weight:600}
+.space .seg{align-self:flex-start;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.seg.sm button{padding:4px 11px;font-size:.8rem}

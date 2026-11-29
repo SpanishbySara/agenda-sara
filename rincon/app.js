@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-29d";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29d";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29d";
+export const VERSION = "2026-11-29e";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29e";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29e";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -201,11 +201,12 @@ function vInicio(){
   const h = new Date().getHours(), d = new Date();
   return `${aviso()}
   ${head(`${cap(DN[d.getDay()])}, ${d.getDate()} de ${MN[d.getMonth()]} de ${d.getFullYear()}`, `${h < 13 ? "Buenos días" : h < 20 ? "Buenas tardes" : "Buenas noches"}, Sara`,
-    `Hoy tienes ${plural(deHoy.length, "clase", "clases")} de LSI e Irene en la agenda${avisos.length ? ` y ${plural(avisos.length, "aviso", "avisos")} que conviene revisar` : ""}.`)}
+    avisos.length ? `Tienes ${plural(avisos.length, "aviso", "avisos")} que conviene revisar.` : "Todo en orden.")}
   <div class="spaces">
     <div class="space profe">
-      <div class="t"><div><span class="eyebrow">Mis alumnos · LSI e Irene</span><h2>Mi espacio de profe</h2></div></div>
-      <div class="figs"><div><b>${delMes.length}</b><span>clases dadas en ${MN[d.getMonth()]}</span></div><div><b>${fichas}</b><span>fichas de alumnos</span></div><div><b>${m.sinVincular.length}</b><span>nombres sin vincular</span></div></div>
+      <div class="t"><div><span class="eyebrow">Mis alumnos · ${acFilter === "todas" ? "LSI e Irene" : esc(acad(acFilter).nombre)}</span><h2>Mi espacio de profe</h2></div></div>
+      <div class="seg sm" role="group" aria-label="Academia">${[["todas", "Todas"], ["spanish-with-irene", "Spanish with Irene"], ["lsi-karmele", "LSI"]].map(([v, l]) => `<button type="button" data-ac="${v}" aria-pressed="${acFilter === v}">${l}</button>`).join("")}</div>
+      <div class="figs"><div><b>${delMes.filter(s => pasaFiltro(s.academiaId)).length}</b><span>clases dadas en ${MN[d.getMonth()]}</span></div><div><b>${misAlumnos().filter(a => pasaFiltro(a.academiaId)).length}</b><span>fichas de alumnos</span></div><div><b>${m.sinVincular.filter(x => pasaFiltro(x.academiaId)).length}</b><span>nombres sin vincular</span></div></div>
       <button class="go" type="button" data-go="profe-resumen">Entrar</button>
       <svg class="art" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="var(--burdeos)" stroke-width="1.4"><path d="M18 72c11-6 21-6 32 0 11-6 21-6 32 0V34c-11-6-21-6-32 0-11-6-21-6-32 0z"/><path d="M50 34v38M26 44h16M26 52h16M58 44h16M58 52h12"/></svg>
     </div>
@@ -2124,7 +2125,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-29d");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-29e");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2143,7 +2144,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-29d");
+    D = await import("./datos.js?v=2026-11-29e");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
