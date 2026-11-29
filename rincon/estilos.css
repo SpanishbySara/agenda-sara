@@ -430,3 +430,33 @@ tr.franja td:first-child{box-shadow:inset 4px 0 0 var(--pc)}
 #topinfo{display:inline-flex;gap:10px;align-items:center}
 .seg.horas{padding:2px}
 .seg.horas button{padding:3px 10px;font-size:.78rem;font-weight:600}
+
+/* ---------- barra superior y tablas en pantallas estrechas ---------- */
+.top{flex-wrap:nowrap}
+.toptxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#topinfo{flex:none}
+.seg.horas{flex-wrap:nowrap;white-space:nowrap}
+.privado{white-space:nowrap}
+.privado .corto{display:none}
+@media (max-width:1280px){ .toptxt{display:none} }
+@media (max-width:1100px){ .privado .largo{display:none} .privado .corto{display:inline} }
+table.compacta .acciones{white-space:normal}
+table.compacta .acciones{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px}
+table.compacta .acciones .link{margin-left:0;white-space:nowrap}
+table.compacta{min-width:680px}
+/* la celda de acciones vuelve a ser una celda normal: los enlaces se reparten en líneas */
+table.compacta td.acciones{display:table-cell;text-align:right;white-space:normal}
+table.compacta td.acciones .link{display:inline-block;margin:2px 0 2px 12px}
+/* móvil: cada fila como una tarjeta */
+@media (max-width:640px){
+  table.compacta{min-width:0}
+  table.compacta thead{display:none}
+  table.compacta, table.compacta tbody, table.compacta tr, table.compacta td{display:block;width:100%}
+  table.compacta tr{border-bottom:1px solid var(--line-soft);padding:10px 0 10px 12px}
+  table.compacta td{border:0;padding:2px 0}
+  table.compacta tr.franja td:first-child{box-shadow:none}
+  table.compacta tr.franja{box-shadow:inset 4px 0 0 var(--pc)}
+  table.compacta td.acciones{display:block;text-align:left}
+  table.compacta td.acciones .link{margin:4px 14px 0 0}
+  .twrap:has(table.compacta){overflow-x:visible}
+}
