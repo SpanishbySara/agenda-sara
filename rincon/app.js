@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-29h";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29h";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29h";
+export const VERSION = "2026-11-29i";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29i";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29i";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -2067,7 +2067,7 @@ function programarRender(){
 }
 function pintarBarra(){
   const t = $("#topinfo"); if (!t) return;
-  t.innerHTML = `<span class="seg sm horas" role="group" aria-label="Horas"><button type="button" data-hora="esp" aria-pressed="${!horaUK}">ESP</button><button type="button" data-hora="uk" aria-pressed="${horaUK}">UK</button></span><button type="button" class="privado${modoPrivado ? " on" : ""}" id="privado" aria-pressed="${modoPrivado}"><span class="sw"><i></i></span><span class="largo">${modoPrivado ? "Modo compartir: solo Spanish with Irene" : "Modo compartir pantalla"}</span><span class="corto">${modoPrivado ? "Compartir: solo Irene" : "Compartir"}</span></button>`;
+  t.innerHTML = `<span class="seg sm horas" role="group" aria-label="Horas"><button type="button" data-hora="esp" aria-pressed="${!horaUK}">ESP</button><button type="button" data-hora="uk" aria-pressed="${horaUK}">UK</button></span><button type="button" class="privado${modoPrivado ? " on" : ""}" id="privado" aria-pressed="${modoPrivado}"><span class="sw"><i></i></span><span title="${modoPrivado ? "Solo se ve Spanish with Irene" : "Ocultar LSI para compartir pantalla"}">${modoPrivado ? "Compartir: SWI" : "Compartir"}</span></button>`;
   $("#privado").onclick = () => { modoPrivado = !modoPrivado; flashMsg = ""; try { localStorage.setItem("rincon-privado", modoPrivado ? "1" : "0"); } catch (e) {} if (fichaAbierta) cerrarFicha(); cerrarModal(); render(); };
   document.body.classList.toggle("privado-on", modoPrivado);
   t.querySelectorAll("[data-hora]").forEach(b => b.onclick = () => { horaUK = b.dataset.hora === "uk"; try { localStorage.setItem("rincon-hora", horaUK ? "uk" : "esp"); } catch (e) {} render(); });
@@ -2196,7 +2196,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-29h");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-29i");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2215,7 +2215,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-29h");
+    D = await import("./datos.js?v=2026-11-29i");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
