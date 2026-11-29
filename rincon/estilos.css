@@ -404,3 +404,9 @@ table.compacta .acciones .link{margin-left:12px}
 .pill.mini{font-size:.66rem;padding:1px 7px}
 .aviso-t{color:var(--terracota)}
 .seg .cuenta{font-size:.72rem;opacity:.75;margin-left:2px}
+.profe{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;color:var(--ink);white-space:nowrap}
+.profe i{width:8px;height:8px;border-radius:50%;background:var(--pc)}
+tr.franja td:first-child{box-shadow:inset 4px 0 0 var(--pc)}
+.seg.profes button i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--pc);margin-right:5px;vertical-align:middle}
+.seg.profes button[aria-pressed="true"]{background:var(--pc,var(--oliva))}
+.seg.profes button[aria-pressed="true"] i{background:var(--surface)}

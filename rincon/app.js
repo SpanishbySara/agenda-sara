@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-28w";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-28w";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-28w";
+export const VERSION = "2026-11-29a";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29a";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29a";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -619,7 +619,7 @@ const perfilMatch = a => { const act = asignacionActual(a.id), d = disponibilida
 let mTam = 2, mProf = "";
 function candidatosMatching(){
   const ocupados = enGrupo();
-  return alumnadoCoord().filter(a => !["finalizado", "pausa"].includes(a.estado) && !ocupados.has(a.id)).map(perfilMatch)
+  return alumnadoIrene().filter(a => !["finalizado", "pausa"].includes(a.estado) && !ocupados.has(a.id)).map(perfilMatch)
     .filter(x => !x.soloIndividual && (!mProf || x.profesorId === mProf || (mProf === "-" && !x.profesorId)));
 }
 const COMPAT = { alta: ["ok", "Alta compatibilidad"], media: ["warn", "Compatibilidad media"], baja: ["urg", "Compatibilidad baja"] };
@@ -627,7 +627,7 @@ function tarjetaPropuesta(pr, guardada){
   const [cls, txt] = COMPAT[pr.compatibilidad];
   return `<article class="propuesta" data-clave="${esc(pr.clave)}">
     <header><span class="pill ${cls}">${txt}</span><span class="muted num">${pr.puntos}/100</span></header>
-    <ul class="miembros">${pr.miembros.map(m => `<li><b>${esc(m.nombre)}</b><span class="muted">${esc([m.nivel, m.edad ? m.edad + " años" : "", m.profesorId ? nombreProf(m.profesorId) : "sin profesora"].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>
+    <ul class="miembros">${pr.miembros.map(m => `<li><b>${esc(m.nombre)}</b><span class="muted">${esc([m.nivel, m.edad ? m.edad + " años" : ""].filter(Boolean).join(" · "))} ${etiquetaProf(m.profesorId)}</span></li>`).join("")}</ul>
     ${pr.motivos.length ? `<ul class="motivos">${pr.motivos.map(t => `<li>✓ ${esc(t)}</li>`).join("")}</ul>` : ""}
     ${pr.avisos.length ? `<ul class="motivos avisos">${pr.avisos.map(t => `<li>! ${esc(t)}</li>`).join("")}</ul>` : ""}
     ${puedeEscribir() ? `<div class="packacts"><button class="btn sm primary oliva" type="button" data-maprobar="${esc(pr.clave)}">Aprobar</button>
@@ -654,10 +654,10 @@ function vMatching(){
   const grupos = gruposVivos().sort((a, b) => (a.estado === "prueba" ? 0 : 1) - (b.estado === "prueba" ? 0 : 1));
   const al = new Map(alumnadoIrene().map(a => [a.id, a]));
   return `${aviso()}
-  ${headCoord("Matching y agrupaciones", "Propuestas de parejas y grupos entre los alumnos de las profesoras. Nada se crea hasta que lo apruebas.")}
+  ${headCoord("Matching y agrupaciones", "Propuestas de parejas y grupos entre tus alumnos de Irene y los de las profesoras. Elige una profesora para ver solo las suyas. Nada se crea hasta que lo apruebas.")}
   <div class="tools">
     <div class="seg" role="group" aria-label="Tamaño">${[[2, "Parejas"], [3, "Grupos de 3"], [4, "Grupos de 4"]].map(([n, l]) => `<button type="button" data-mtam="${n}" aria-pressed="${mTam === n}">${l}</button>`).join("")}</div>
-    <select id="mprof" aria-label="Profesora"><option value="">Todas las profesoras</option><option value="-"${mProf === "-" ? " selected" : ""}>Sin profesora</option>${profesoras().map(p => `<option value="${p.id}"${mProf === p.id ? " selected" : ""}>${esc(p.nombre)}</option>`).join("")}</select>
+    <select id="mprof" aria-label="Profesora"><option value="">Todas las profesoras</option><option value="${YO}"${mProf === YO ? " selected" : ""}>Mis alumnos</option>${profesoras().map(p => `<option value="${p.id}"${mProf === p.id ? " selected" : ""}>${esc(p.nombre)}</option>`).join("")}<option value="-"${mProf === "-" ? " selected" : ""}>Sin profesora</option></select>
   </div>
   ${guardadas.length + grupos.length ? `<p class="note">${plural(guardadas.length, "propuesta guardada", "propuestas guardadas")} · ${plural(grupos.filter(g => g.estado === "prueba").length, "en prueba", "en prueba")} · ${plural(grupos.filter(g => g.estado === "activo").length, "fija", "fijas")}. <a href="#coord-grupos">Ver parejas y grupos</a></p>` : ""}
   <section class="section"><header><h2>Propuestas</h2><span class="muted" style="font-size:.8rem">${plural(cand.length, "alumno disponible", "alumnos disponibles")}</span></header>
@@ -689,6 +689,14 @@ function modalidadDe(a){
   const n = c.g.tamano || (c.otros.length + 1);
   return n >= 4 ? "grupo4" : "grupo3";
 }
+/** Color de cada profesora: yo en burdeos; las demás, por orden, en oliva, terracota, ocre, pizarra y ciruela. */
+const COLORES_PROF = ["#626833", "#B35B3A", "#9A7A2C", "#56627A", "#7D4E6E"];
+function colorProf(id){
+  if (id === YO) return "var(--burdeos)";
+  const i = profesoras().findIndex(p => p.id === id);
+  return i < 0 ? "var(--muted)" : COLORES_PROF[i % COLORES_PROF.length];
+}
+const etiquetaProf = id => `<span class="profe" style="--pc:${colorProf(id)}"><i></i>${esc(id ? nombreProf(id) : "Sin profesora")}</span>`;
 const tipoGrupo = g => g.tipo === "pareja" ? "Pareja" : g.tamano ? `Grupo de ${g.tamano}` : `Grupo de ${(g.miembros || []).filter(m => !m.hasta).length}`;
 function tarjetaGrupo(g){
   const al = new Map(alumnadoIrene().map(a => [a.id, a]));
@@ -701,28 +709,33 @@ function tarjetaGrupo(g){
     ${puedeEscribir() && g.estado !== "finalizado" ? `<div class="packacts">${g.estado === "prueba" ? `<button class="btn sm primary oliva" type="button" data-gconfirmar="${g.id}">Confirmar como fija</button>` : ""}<button class="link danger-l" type="button" data-gdisolver="${g.id}">Disolver</button></div>` : ""}
   </article>`;
 }
-let gFiltro = "todos";
+let gFiltro = "todos", gProf = "";
 function vGrupos(){
-  const guard = propuestasGuardadas();
-  for (const x of guard) propuestasVista.set(x.clave, x);
-  const g = S.rincon.grupos || [], prueba = g.filter(x => x.estado === "prueba"), fijos = g.filter(x => x.estado === "activo"), fin = g.filter(x => x.estado === "finalizado");
+  const deProf = x => !gProf || x.profesorId === gProf;
+  const guardTodas = propuestasGuardadas();
+  for (const x of guardTodas) propuestasVista.set(x.clave, x);
+  const guard = guardTodas.filter(x => !gProf || x.miembros.some(m => m.profesorId === gProf));
+  const g = (S.rincon.grupos || []).filter(deProf), prueba = g.filter(x => x.estado === "prueba"), fijos = g.filter(x => x.estado === "activo"), fin = g.filter(x => x.estado === "finalizado");
+  const profesUsadas = [YO, ...profesoras().map(p => p.id)];
   const al = new Map(alumnadoIrene().map(a => [a.id, a]));
   const nombresDe = x => nombresY((x.miembros || []).filter(m => !m.hasta || x.estado === "finalizado").map(m => al.get(m.alumnoId)).filter(Boolean).map(nombreCompleto));
   const desde = x => fechaCorta((x.miembros || [])[0]?.desde || hoyK());
-  const filaGrupo = x => `<tr class="static"><td><span class="pill ${x.estado === "prueba" ? "warn" : x.estado === "activo" ? "ok" : "mute"}">${x.estado === "prueba" ? "En prueba" : x.estado === "activo" ? "Fijo" : "Disuelto"}</span></td>
-    <td><b>${esc(x.nombre)}</b>${nombresDe(x) && nombresDe(x) !== x.nombre ? `<small>${esc(nombresDe(x))}</small>` : ""}</td><td>${tipoGrupo(x)}</td><td>${esc(nombreProf(x.profesorId))}</td><td><small>${x.horario ? esc(x.horario) + "<br>" : ""}desde ${desde(x)}</small></td>
+  const filaGrupo = x => `<tr class="static franja" style="--pc:${colorProf(x.profesorId)}"><td><span class="pill ${x.estado === "prueba" ? "warn" : x.estado === "activo" ? "ok" : "mute"}">${x.estado === "prueba" ? "En prueba" : x.estado === "activo" ? "Fijo" : "Disuelto"}</span></td>
+    <td><b>${esc(x.nombre)}</b>${nombresDe(x) && nombresDe(x) !== x.nombre ? `<small>${esc(nombresDe(x))}</small>` : ""}</td><td>${tipoGrupo(x)}</td><td>${etiquetaProf(x.profesorId)}</td><td><small>${x.horario ? esc(x.horario) + "<br>" : ""}desde ${desde(x)}</small></td>
     <td class="acciones">${puedeEscribir() && x.estado !== "finalizado" ? `${x.estado === "prueba" ? `<button class="link" type="button" data-gconfirmar="${x.id}">Confirmar fijo</button>` : ""}<button class="link danger-l" type="button" data-gdisolver="${x.id}">Disolver</button>` : ""}</td></tr>`;
   const filaProp = x => { const [cls, txt] = COMPAT[x.compatibilidad]; const profs = [...new Set(x.miembros.map(m => m.profesorId ? nombreProf(m.profesorId) : "sin profesora"))];
-    return `<tr class="static"><td><span class="pill mute">Propuesta</span></td>
+    const pc = [...new Set(x.miembros.map(m => m.profesorId))].length === 1 ? colorProf(x.miembros[0].profesorId) : "var(--line)";
+    return `<tr class="static franja" style="--pc:${pc}"><td><span class="pill mute">Propuesta</span></td>
     <td><b>${esc(nombresY(x.miembros.map(m => m.nombre)))}</b><small title="${esc([...x.motivos.map(t => "✓ " + t), ...x.avisos.map(t => "! " + t)].join("\n"))}"><span class="pill ${cls} mini">${txt.replace("Compatibilidad ", "").replace(" compatibilidad", "")}</span> ${x.puntos}/100${x.avisos.length ? ` · <span class="aviso-t">${esc(x.avisos[0])}</span>` : ""}</small></td>
-    <td>${x.miembros.length === 2 ? "Pareja" : "Grupo de " + x.miembros.length}</td><td>${esc(profs.join(", "))}</td><td></td>
+    <td>${x.miembros.length === 2 ? "Pareja" : "Grupo de " + x.miembros.length}</td><td>${[...new Set(x.miembros.map(m => m.profesorId || ""))].map(etiquetaProf).join(" ")}</td><td></td>
     <td class="acciones">${puedeEscribir() ? `<button class="link" type="button" data-maprobar="${esc(x.clave)}">Aprobar</button><button class="link" type="button" data-mcambiar="${esc(x.clave)}">Cambiar</button><button class="link" type="button" data-mquitar="${esc(x.clave)}">Quitar</button>` : ""}</td></tr>`; };
   const filas = { propuestas: guard.map(filaProp), prueba: prueba.map(filaGrupo), fijos: fijos.map(filaGrupo) };
   const ver = gFiltro === "todos" ? [...filas.prueba, ...filas.fijos, ...filas.propuestas] : filas[gFiltro] || [];
   const seg = [["todos", "Todos", guard.length + prueba.length + fijos.length], ["propuestas", "Propuestas", guard.length], ["prueba", "En prueba", prueba.length], ["fijos", "Fijos", fijos.length]];
   return `${aviso()}
   ${headCoord("Parejas y grupos", "Propuestas que guardaste, parejas y grupos en prueba y fijos.", `<div class="headside">${puedeEscribir() ? `<button class="btn" type="button" id="registrarGrupo">+ Registrar pareja o grupo</button>` : ""}<button class="btn primary oliva" type="button" data-go="coord-matching">Buscar nuevas</button></div>`)}
-  <div class="tools"><div class="seg" role="group" aria-label="Mostrar">${seg.map(([k, l, n]) => `<button type="button" data-gfil="${k}" aria-pressed="${gFiltro === k}">${l} <span class="cuenta">${n}</span></button>`).join("")}</div></div>
+  <div class="tools"><div class="seg" role="group" aria-label="Mostrar">${seg.map(([k, l, n]) => `<button type="button" data-gfil="${k}" aria-pressed="${gFiltro === k}">${l} <span class="cuenta">${n}</span></button>`).join("")}</div>
+    <div class="seg profes" role="group" aria-label="Profesora"><button type="button" data-gprof="" aria-pressed="${!gProf}">Todas</button>${profesUsadas.map(id => `<button type="button" data-gprof="${id}" aria-pressed="${gProf === id}" style="--pc:${colorProf(id)}"><i></i>${id === YO ? "Mías" : esc(nombreProf(id))}</button>`).join("")}</div></div>
   ${ver.length ? `<div class="twrap"><table class="compacta"><thead><tr><th>Estado</th><th>Pareja o grupo</th><th>Tipo</th><th>Profesora</th><th>Horario</th><th></th></tr></thead><tbody>${ver.join("")}</tbody></table></div>`
     : `<p class="empty">${gFiltro === "propuestas" ? "Guarda propuestas desde Matching para verlas aquí." : gFiltro === "prueba" ? "Ninguna pareja ni grupo en prueba." : gFiltro === "fijos" ? "Todavía no hay parejas ni grupos fijos." : "Todavía no hay parejas ni grupos. Regístralos o búscalos en Matching."}</p>`}
   ${fin.length ? `<details class="ayuda"><summary>Disueltos (${fin.length})</summary><div class="twrap" style="margin-top:8px"><table class="compacta"><tbody>${fin.map(filaGrupo).join("")}</tbody></table></div></details>` : ""}`;
@@ -1871,6 +1884,7 @@ function pintar(){
   const csv = v.querySelector("#csv"); if (csv) csv.onclick = descargarCSV;
   v.querySelectorAll("[data-fichapk]").forEach(b => b.onclick = () => abrirFicha(b.dataset.fichapk, "packs"));
   v.querySelectorAll("[data-clase]").forEach(tr => { tr.onclick = () => formClase(tr.dataset.clase); tr.onkeydown = e => { if (e.key === "Enter") formClase(tr.dataset.clase); }; });
+  v.querySelectorAll("[data-gprof]").forEach(b => b.onclick = () => { gProf = b.dataset.gprof; render(); });
   v.querySelectorAll("[data-gfil]").forEach(b => b.onclick = () => { gFiltro = b.dataset.gfil; render(); });
   const rg = v.querySelector("#registrarGrupo"); if (rg) rg.onclick = () => formCambiar({ manual: true, miembros: [] });
   const pf = v.querySelector("#prefs");
@@ -1919,7 +1933,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-28w");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-29a");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -1938,7 +1952,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-28w");
+    D = await import("./datos.js?v=2026-11-29a");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
