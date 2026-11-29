@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-29f";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29f";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29f";
+export const VERSION = "2026-11-29g";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29g";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29g";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -134,6 +134,10 @@ try { acFilter = localStorage.getItem("rincon-ac") || "todas"; } catch (e) {}
 let modoPrivado = false;
 try { modoPrivado = localStorage.getItem("rincon-privado") === "1"; } catch (e) {}
 const acEf = () => modoPrivado ? "spanish-with-irene" : acFilter;
+/** Horas de Reino Unido: se muestran una hora menos que las de España (los datos se guardan siempre en hora de España). */
+let horaUK = false;
+try { horaUK = localStorage.getItem("rincon-hora") === "uk"; } catch (e) {}
+const pasarHoras = html => !horaUK ? html : html.replace(/(^|[^\d:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])/g, (t, pre, h, mi) => pre + String((Number(h) + 23) % 24).padStart(2, "0") + ":" + mi);
 const acSeg = () => modoPrivado ? "" : `<div class="seg" role="group" aria-label="Filtrar por academia">
   ${[["todas", "Todas"], ["lsi-karmele", "LSI Karmele"], ["spanish-with-irene", "Spanish with Irene"]].map(([v, l]) => `<button type="button" data-ac="${v}" aria-pressed="${acFilter === v}">${l}</button>`).join("")}</div>`;
 const pasaFiltro = academiaId => acEf() === "todas" || academiaId === acEf();
@@ -739,7 +743,7 @@ function vGrupos(){
   const desde = x => fechaCorta((x.miembros || [])[0]?.desde || hoyK());
   const filaGrupo = x => `<tr class="static franja" style="--pc:${colorProf(x.profesorId)}"><td><span class="pill ${x.estado === "prueba" ? "warn" : x.estado === "activo" ? "ok" : "mute"}">${x.estado === "prueba" ? "En prueba" : x.estado === "activo" ? "Fijo" : "Disuelto"}</span></td>
     <td><b>${esc(x.nombre)}</b>${nombresDe(x) && nombresDe(x) !== x.nombre ? `<small>${esc(nombresDe(x))}</small>` : ""}</td><td>${tipoGrupo(x)}</td><td>${etiquetaProf(x.profesorId)}</td><td><small>${x.horario ? esc(x.horario) + "<br>" : ""}desde ${desde(x)}</small></td>
-    <td class="acciones">${puedeEscribir() && x.estado !== "finalizado" ? `${x.estado === "prueba" ? `<button class="link" type="button" data-gconfirmar="${x.id}">Confirmar fijo</button>` : ""}<button class="link danger-l" type="button" data-gdisolver="${x.id}">Disolver</button>` : ""}</td></tr>`;
+    <td class="acciones">${puedeEscribir() && x.estado !== "finalizado" ? `${x.estado === "prueba" ? `<button class="link" type="button" data-gconfirmar="${x.id}">Confirmar fijo</button>` : ""}<button class="link" type="button" data-geditar="${x.id}">Editar</button><button class="link danger-l" type="button" data-gdisolver="${x.id}">Disolver</button>` : ""}</td></tr>`;
   const filaProp = x => { const [cls, txt] = COMPAT[x.compatibilidad]; const profs = [...new Set(x.miembros.map(m => m.profesorId ? nombreProf(m.profesorId) : "sin profesora"))];
     const pc = [...new Set(x.miembros.map(m => m.profesorId))].length === 1 ? colorProf(x.miembros[0].profesorId) : "var(--line)";
     return `<tr class="static franja" style="--pc:${pc}"><td><span class="pill mute">Propuesta</span></td>
@@ -831,6 +835,50 @@ function formCambiar(pr){
   m.querySelectorAll(".elegir input").forEach(i => i.onchange = calc); calc();
   m.querySelector("#cm_ok").onclick = () => { if (actual) formAprobar(actual); };
   if (pr.manual) m.querySelector("#cm_ok").textContent = "Continuar";
+}
+
+/** Editar una pareja o grupo: nombre, profesora, horario, prueba o fija e integrantes. */
+function formEditarGrupo(id){
+  const g = (S.rincon.grupos || []).find(x => x.id === id); if (!g) return;
+  const hoy = hoyK(), al = new Map(alumnadoIrene().map(a => [a.id, a]));
+  const actuales = (g.miembros || []).filter(m => !m.hasta || m.hasta > hoy).map(m => al.get(m.alumnoId)).filter(Boolean);
+  const ocupados = enGrupo(), libres = alumnadoIrene().filter(a => a.estado !== "finalizado" && !ocupados.has(a.id)).sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b), "es"));
+  const m = modal(`<h2>Editar ${g.tipo === "pareja" ? "pareja" : "grupo"}</h2>
+    <form id="feg" class="fgrid" novalidate>
+      <label class="field full">Nombre<input id="eg_nombre" value="${esc(g.nombre)}" maxlength="60"></label>
+      <label class="field">Profesora<select id="eg_prof"><option value="${YO}"${g.profesorId === YO ? " selected" : ""}>Sara (yo)</option>${profesoras().map(p => `<option value="${p.id}"${p.id === g.profesorId ? " selected" : ""}>${esc(p.nombre)}</option>`).join("")}</select></label>
+      <label class="field">Horario <span class="muted">(hora de España)</span><input id="eg_hor" value="${esc(g.horario || "")}" maxlength="80" placeholder="Ej.: miércoles 18:00"></label>
+      <fieldset class="field full"><legend>Estado</legend><div class="estados">
+        <label class="check"><input type="radio" name="eg_est" value="prueba"${g.estado === "prueba" ? " checked" : ""}> En prueba</label>
+        <label class="check"><input type="radio" name="eg_est" value="activo"${g.estado === "activo" ? " checked" : ""}> Fija</label></div></fieldset>
+      <fieldset class="field full"><legend>Integrantes <span class="muted">(de 2 a 4)</span></legend>
+        <ul class="elegir" id="eg_miembros">${actuales.map(a => `<li><label class="check"><input type="checkbox" data-mid="${a.id}" checked> ${esc(nombreCompleto(a))} <span class="muted">${esc(nivelActual(a) || "")}</span></label></li>`).join("")}</ul>
+        ${libres.length ? `<label class="field" style="margin-top:8px">Añadir alumno<select id="eg_add"><option value="">—</option>${libres.map(a => `<option value="${a.id}">${esc(nombreCompleto(a))}${(() => { const x = asignacionActual(a.id); return x ? " · " + esc(nombreProf(x.profesorId)) : ""; })()}</option>`).join("")}</select></label>` : ""}</fieldset>
+      <p class="err full" id="f_err" hidden></p>
+      <div class="mfoot full"><button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary oliva">Guardar</button></div>
+    </form>`);
+  const add = m.querySelector("#eg_add");
+  if (add) add.onchange = () => {
+    const a = al.get(add.value); if (!a) return;
+    m.querySelector("#eg_miembros").insertAdjacentHTML("beforeend", `<li><label class="check"><input type="checkbox" data-mid="${a.id}" checked> ${esc(nombreCompleto(a))} <span class="muted">nuevo</span></label></li>`);
+    add.querySelector(`option[value="${a.id}"]`).remove(); add.value = "";
+  };
+  m.querySelector("#feg").onsubmit = e => {
+    e.preventDefault();
+    const err = m.querySelector("#f_err"), fail = t => { err.textContent = t; err.hidden = false; };
+    const nombre = m.querySelector("#eg_nombre").value.trim(), profesorId = m.querySelector("#eg_prof").value;
+    const ids = [...m.querySelectorAll("[data-mid]:checked")].map(i => i.dataset.mid);
+    if (!nombre) return fail("Escribe un nombre.");
+    if (ids.length < 2 || ids.length > 4) return fail("Una pareja o grupo tiene de 2 a 4 alumnos.");
+    const antes = new Set(actuales.map(a => a.id));
+    const miembros = (g.miembros || []).map(mm => (!mm.hasta || mm.hasta > hoy) && !ids.includes(mm.alumnoId) ? { ...mm, hasta: hoy } : mm);
+    for (const id2 of ids) if (!antes.has(id2)) miembros.push({ alumnoId: id2, desde: hoy, hasta: null });
+    const datos = { ...sinId(g), nombre, profesorId, horario: m.querySelector("#eg_hor").value.trim(), estado: m.querySelector("input[name=eg_est]:checked").value,
+      tipo: ids.length === 2 ? "pareja" : "grupo", tamano: ids.length, miembros };
+    const cambios = [{ coleccion: "grupos", id, datos }];
+    for (const id2 of ids) { const a = al.get(id2); const act = asignacionActual(id2); if (a && (!act || act.profesorId !== profesorId)) cambios.push(...cambiosAsignar(a, profesorId, null, null)); }
+    guardar(cambios, "Editar " + (ids.length === 2 ? "pareja" : "grupo"), `${nombre} guardado.`);
+  };
 }
 
 function accionGrupo(id, tipo){
@@ -1982,7 +2030,7 @@ function pintarFicha(forzar = false){
       <div class="dh"><span class="avatar ${ac.css}">${esc((a.nombre[0] || "") + ((a.apellidos || "")[0] || ""))}</span><div><span class="eyebrow">Ficha de alumno</span><h2><span class="name${resaltado(a.id)}">${esc(nombreCompleto(a))}</span></h2><div style="margin-top:6px">${chip(a.academiaId)}</div></div>
         <div class="dh-actions">${puedeEscribir() ? `<button class="btn sm" type="button" id="f_edit">Editar</button>` : ""}<button class="x" type="button" id="f_close" aria-label="Cerrar ficha"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
       <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${fichaTab === k}">${l}</button>`).join("")}</div>
-      <div class="dbody" data-k="${esc(fichaAbierta + "|" + fichaTab)}">${body}</div>
+      <div class="dbody" data-k="${esc(fichaAbierta + "|" + fichaTab)}">${fichaTab === "perfil" ? (horaUK ? `<p class="banner">Estás viendo las horas en hora de UK, pero aquí se escriben en <b>hora de España</b>.</p>` : "") + body : pasarHoras(body)}</div>
     </aside>`;
   if (scrollFicha) $("#drawerRoot .dbody").scrollTop = scrollFicha;
   $("#fscrim").onclick = cerrarFicha; $("#f_close").onclick = cerrarFicha;
@@ -2019,9 +2067,10 @@ function programarRender(){
 }
 function pintarBarra(){
   const t = $("#topinfo"); if (!t) return;
-  t.innerHTML = `<button type="button" class="privado${modoPrivado ? " on" : ""}" id="privado" aria-pressed="${modoPrivado}"><span class="sw"><i></i></span>${modoPrivado ? "Modo compartir: solo Spanish with Irene" : "Modo compartir pantalla"}</button>`;
+  t.innerHTML = `<span class="seg sm horas" role="group" aria-label="Horas"><button type="button" data-hora="esp" aria-pressed="${!horaUK}">ESP</button><button type="button" data-hora="uk" aria-pressed="${horaUK}">UK</button></span><button type="button" class="privado${modoPrivado ? " on" : ""}" id="privado" aria-pressed="${modoPrivado}"><span class="sw"><i></i></span>${modoPrivado ? "Modo compartir: solo Spanish with Irene" : "Modo compartir pantalla"}</button>`;
   $("#privado").onclick = () => { modoPrivado = !modoPrivado; flashMsg = ""; try { localStorage.setItem("rincon-privado", modoPrivado ? "1" : "0"); } catch (e) {} if (fichaAbierta) cerrarFicha(); cerrarModal(); render(); };
   document.body.classList.toggle("privado-on", modoPrivado);
+  t.querySelectorAll("[data-hora]").forEach(b => b.onclick = () => { horaUK = b.dataset.hora === "uk"; try { localStorage.setItem("rincon-hora", horaUK ? "uk" : "esp"); } catch (e) {} render(); });
 }
 function render(){
   const act = document.activeElement, foco = act && act.id && $("#view") && $("#view").contains(act) ? { id: act.id, ini: act.selectionStart, fin: act.selectionEnd } : null;
@@ -2043,7 +2092,7 @@ function pintar(){
   // Modo compartir: las frases fijas que nombran LSI pasan a hablar solo de Spanish with Irene.
   if (modoPrivado) html = html.replace(/LSI Karmele y Spanish with Irene/g, "Spanish with Irene").replace(/de LSI ni de Irene/g, "de Spanish with Irene")
     .replace(/LSI e Irene/g, "Spanish with Irene").replace(/LSI y de Irene/g, "Spanish with Irene");
-  v.innerHTML = html;
+  v.innerHTML = pasarHoras(html);
   v.style.setProperty("--accent", id.startsWith("coord") ? "var(--oliva)" : "var(--burdeos)");
   v.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { location.hash = b.dataset.go; });
   v.querySelectorAll("[data-ac]").forEach(b => b.onclick = () => { acFilter = b.dataset.ac; try { localStorage.setItem("rincon-ac", acFilter); } catch (e) {} render(); });
@@ -2073,6 +2122,7 @@ function pintar(){
   v.querySelectorAll("[data-mrechazar]").forEach(b => b.onclick = () => decidirPropuesta(prop(b.dataset.mrechazar), "rechazada", "Propuesta rechazada: no se volverá a proponer."));
   v.querySelectorAll("[data-mcambiar]").forEach(b => b.onclick = () => formCambiar(prop(b.dataset.mcambiar)));
   v.querySelectorAll("[data-gconfirmar]").forEach(b => b.onclick = () => accionGrupo(b.dataset.gconfirmar, "confirmar"));
+  v.querySelectorAll("[data-geditar]").forEach(b => b.onclick = () => formEditarGrupo(b.dataset.geditar));
   v.querySelectorAll("[data-gdisolver]").forEach(b => b.onclick = () => accionGrupo(b.dataset.gdisolver, "disolver"));
   v.querySelectorAll("[data-perfil]").forEach(el => { el.onclick = e => { if (e.target.closest("a")) return; abrirFicha(el.dataset.perfil, "perfil"); }; el.onkeydown = e => { if (e.key === "Enter") abrirFicha(el.dataset.perfil, "perfil"); }; });
   const pq = v.querySelector("#pq"); if (pq) pq.oninput = () => { fPerf = pq.value; render(); };
@@ -2146,7 +2196,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-29f");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-29g");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2165,7 +2215,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-29f");
+    D = await import("./datos.js?v=2026-11-29g");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";

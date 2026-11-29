@@ -427,3 +427,6 @@ tr.franja td:first-child{box-shadow:inset 4px 0 0 var(--pc)}
 .privado.on .sw{background:rgba(255,255,255,.35)}
 .privado.on .sw i{left:14px}
 @media (max-width:520px){ .top > .muted{display:none} }
+#topinfo{display:inline-flex;gap:10px;align-items:center}
+.seg.horas{padding:2px}
+.seg.horas button{padding:3px 10px;font-size:.78rem;font-weight:600}
