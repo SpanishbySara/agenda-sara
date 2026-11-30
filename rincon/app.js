@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30i";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30i";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30i";
+export const VERSION = "2026-11-30j";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30j";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30j";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -1080,7 +1080,7 @@ function deshacer(){
 }
 const botonDeshacer = () => puedeEscribir() ? `<button class="btn" type="button" id="deshacerBtn"${pilaDeshacer.length ? ` title="Deshacer: ${esc((pilaDeshacer[pilaDeshacer.length - 1].motivo || "").toLowerCase())} (Ctrl+Z)"` : " disabled"}>↶ Deshacer</button>` : "";
 document.addEventListener("keydown", e => {
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && (location.hash.slice(1) === "coord-horarios") && !document.querySelector(".modal") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { e.preventDefault(); deshacer(); }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && (/^(coord|profe)-horario/.test(location.hash.slice(1))) && !document.querySelector(".modal") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { e.preventDefault(); deshacer(); }
 });
 let flashMsg = "";
 function flash(msg){ flashMsg = msg; render(); setTimeout(() => { if (flashMsg === msg) { flashMsg = ""; render(); } }, 4000); }
@@ -1826,6 +1826,12 @@ window.addEventListener("resize", () => { if (!horarioFS) return; clearTimeout(f
 const horariosDe = profId => (S.rincon.horarios || []).filter(h => h.profesorId === profId);
 /** Lo que se puede colocar en el horario de una profesora: sus parejas y grupos, y sus alumnos que no están en ninguno. */
 function destinosDe(profId){
+  if (profId === YO) {
+    const out = gruposVivos().filter(g => g.profesorId === YO).map(g => ({ tipo: "grupo", id: g.id, nombre: g.nombre, sub: tipoGrupo(g), alumnos: (g.miembros || []).filter(m => !m.hasta || m.hasta > hoyK()).map(m => m.alumnoId) }));
+    for (const a of misAlumnos()) if (a.estado !== "finalizado" && !companeros(a.id))
+      out.push({ tipo: "alumno", id: a.id, nombre: nombreCompleto(a), sub: "Individual" + (a.academiaId === "spanish-with-irene" ? "" : " · " + ((academias().find(x => x.id === a.academiaId) || {}).corto || "")), alumnos: [a.id] });
+    return out.sort((x, y) => x.nombre.localeCompare(y.nombre, "es"));
+  }
   const al = alumnadoIrene().filter(a => a.estado !== "finalizado"), out = [];
   for (const g of gruposVivos().filter(g => g.profesorId === profId)) out.push({ tipo: "grupo", id: g.id, nombre: g.nombre, sub: tipoGrupo(g), alumnos: (g.miembros || []).filter(m => !m.hasta || m.hasta > hoyK()).map(m => m.alumnoId) });
   for (const a of al) { const act = asignacionActual(a.id); if (act && act.profesorId === profId && !companeros(a.id)) out.push({ tipo: "alumno", id: a.id, nombre: nombreCompleto(a), sub: "Individual", alumnos: [a.id] }); }
@@ -1851,33 +1857,35 @@ function avisoHorario(h, todas, dest){
   if (dest) for (const id of dest.alumnos) {
     const d = disponibilidadDe(id);
     if (d && (d.franjas || []).length && !d.franjas.some(fr => fr.dia === h.dia && mins(fr.inicio) <= i && f <= mins(fr.fin)))
-      return `fuera de la disponibilidad de ${(alumnadoIrene().find(a => a.id === id) || { nombre: "?" }).nombre}`;
+      return `fuera de la disponibilidad de ${((S.rincon.alumnos || []).find(a => a.id === id) || { nombre: "?" }).nombre}`;
   }
   return "";
 }
 let hProf = "";
-function vHorarioCoord(){
+function vHorarioCoord(propio){
   const profs = profesoras();
-  if (!profs.length) return `${aviso()}${headCoord("Horarios", "El horario semanal de cada profesora.")}<p class="empty">Añade primero a las profesoras en «Profesorado».</p>`;
-  if (!profs.some(p => p.id === hProf)) hProf = profs[0].id;
-  const hs = horariosDe(hProf), dests = destinosDe(hProf), jornada = jornadaDe(hProf);
+  if (!propio && !profs.length) return `${aviso()}${headCoord("Horarios", "El horario semanal de cada profesora.")}<p class="empty">Añade primero a las profesoras en «Profesorado».</p>`;
+  if (!propio && !profs.some(p => p.id === hProf)) hProf = profs[0].id;
+  const pid = propio ? YO : hProf;
+  const hs = horariosDe(pid), dests = destinosDe(pid), jornada = jornadaDe(pid);
   const bloques = hs.map(h => {
     if (esDisponible(h)) return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: "Disponible", sub: h.nota || "", color: COLOR_CLASE.disponible, clase: "disponible", attrs: `data-horario="${esc(h.id)}" data-arr-nombre="Disponible"`, aviso: "", quitar: puedeEscribir() ? h.id : "" };
-    const d = destinoDe(hProf, h.destino);
+    const d = destinoDe(pid, h.destino);
     const tipoCl = claseDeDestino(h.destino);
+    if (propio && d && !pasaPrivDest(d)) return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: "Ocupado", sub: "", color: "#8a8079", clase: "", attrs: "", aviso: "" };
     return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: d ? d.nombre : "(ya no está con esta profesora)", sub: d ? d.sub + (tipoCl === "prueba" ? " · en prueba" : "") : "", color: COLOR_CLASE[tipoCl], clase: tipoCl, attrs: `data-horario="${esc(h.id)}" data-arr-nombre="${esc(d ? d.nombre : "")}"`, aviso: d ? avisoHorario(h, hs, d) : "revisa esta clase", quitar: puedeEscribir() ? h.id : "" }; });
   const libres = huecosLibres(jornada, bloques);
-  const sinHora = dests.filter(d => !hs.some(h => h.destino && h.destino.tipo === d.tipo && h.destino.id === d.id));
+  const sinHora = dests.filter(d => pasaPrivDest(d) && !hs.some(h => h.destino && h.destino.tipo === d.tipo && h.destino.id === d.id));
   const disp = bloques.filter(b => b.clase === "disponible"), dispMin = disp.reduce((t, b) => t + b.fin - b.ini, 0);
   const dias = [1, 2, 3, 4, 5, 6, 7].filter(dia => dia <= 5 || hs.some(h => h.dia === dia) || jornada.some(j => j.dia === dia)).map(dia => ({ dia, etiqueta: DIAS_C[dia] }));
   const libreTotal = libres.reduce((t, l) => t + l.fin - l.ini, 0), ocupado = bloques.filter(b => b.clase !== "disponible").reduce((t, b) => t + b.fin - b.ini, 0);
   const resumenH = `${durTxt(ocupado)} de clase${dispMin ? ` · ${durTxt(dispMin)} disponibles` : ""} · ${durTxt(libreTotal)} libres`;
-  if (horarioFS) return envolverFS(`Horario · ${esc(nombreProf(hProf))}`, `${botonDeshacer()}<span class="muted">${resumenH}</span>${leyendaClases()}`,
+  if (horarioFS) return envolverFS(propio ? "Mi horario fijo" : `Horario · ${esc(nombreProf(pid))}`, `${botonDeshacer()}<span class="muted">${resumenH}</span>${leyendaClases()}`,
     rejilla({ dias, bloques, libres, vacioClic: puedeEscribir(), altoDisponible: altoFS() }));
   return `${aviso()}
-  ${headCoord("Horarios", "Coloca a los alumnos, parejas y grupos de cada profesora y mira sus horas libres. Arrastra los bloques para moverlos o devuélvelos a la lista para quitarlos (también con la ✕). Pulsa un bloque para cambiar día, hora o duración. Horas de España.",
+  ${propio ? head("Mi espacio de profe", "Mi horario", "Tu horario fijo semanal: coloca a tus alumnos, parejas y grupos, márcate huecos «Disponible», muévelos o devuélvelos a la lista. No cambia tu agenda. Horas de España.", `<div class="headside">${botonDeshacer()}${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaYo">Mi horario de trabajo</button><button class="btn primary" type="button" id="colocar">+ Colocar</button>` : ""}</div>`, "var(--burdeos)") : headCoord("Horarios", "Coloca a los alumnos, parejas y grupos de cada profesora y mira sus horas libres. Arrastra los bloques para moverlos o devuélvelos a la lista para quitarlos (también con la ✕). Pulsa un bloque para cambiar día, hora o duración. Horas de España.",
     `<div class="headside">${botonDeshacer()}${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaBtn">Horario de trabajo</button><button class="btn primary oliva" type="button" id="colocar">+ Colocar</button>` : ""}</div>`)}
-  <div class="tools"><div class="seg profes" role="group" aria-label="Profesora">${profs.map(p => `<button type="button" data-hprof="${p.id}" aria-pressed="${hProf === p.id}" style="--pc:${colorProf(p.id)}"><i></i>${esc(p.nombre)}</button>`).join("")}</div>
+  <div class="tools">${propio ? selectorMH() : `<div class="seg profes" role="group" aria-label="Profesora">${profs.map(p => `<button type="button" data-hprof="${p.id}" aria-pressed="${hProf === p.id}" style="--pc:${colorProf(p.id)}"><i></i>${esc(p.nombre)}</button>`).join("")}</div>`}
     <span class="muted" style="font-size:.85rem">${resumenH} a la semana</span>${leyendaClases()}</div>
   <div class="horario-cols">
     ${rejilla({ dias, bloques, libres, vacioClic: puedeEscribir() })}
@@ -2011,7 +2019,7 @@ function conectarArrastreHorario(v){
     const [tipo, id] = li.dataset.arrDest.split(":");
     arrastrar(li, pd, { nombre: li.dataset.arrNombre, dur: 60, agarre: 0, quitable: false, soltar: dest => {
       if (!dest || dest === "lista") return;
-      guardar([{ coleccion: "horarios", id: D.nuevoId("horarios", "ho"), nuevo: true, datos: { profesorId: hProf, dia: dest.dia, inicio: dest.inicio, fin: hhmmA(mins(dest.inicio) + 60), destino: { tipo, id }, nota: "", creadoEn: Date.now() } }],
+      guardar([{ coleccion: "horarios", id: D.nuevoId("horarios", "ho"), nuevo: true, datos: { profesorId: profVista(), dia: dest.dia, inicio: dest.inicio, fin: hhmmA(mins(dest.inicio) + 60), destino: { tipo, id }, nota: "", creadoEn: Date.now() } }],
         "Colocar en el horario", `${li.dataset.arrNombre}: ${DIAS[dest.dia].toLowerCase()} ${dest.inicio}.`);
     } });
   }));
@@ -2019,7 +2027,7 @@ function conectarArrastreHorario(v){
     if (pd.button !== 0) return;
     arrastrar(el, pd, { nombre: "Disponible", dur: 60, agarre: 0, quitable: false, soltar: dest => {
       if (!dest || dest === "lista") return;
-      guardar([{ coleccion: "horarios", id: D.nuevoId("horarios", "ho"), nuevo: true, datos: { profesorId: hProf, dia: dest.dia, inicio: dest.inicio, fin: hhmmA(mins(dest.inicio) + 60), tipo: "disponible", destino: null, nota: "", creadoEn: Date.now() } }],
+      guardar([{ coleccion: "horarios", id: D.nuevoId("horarios", "ho"), nuevo: true, datos: { profesorId: profVista(), dia: dest.dia, inicio: dest.inicio, fin: hhmmA(mins(dest.inicio) + 60), tipo: "disponible", destino: null, nota: "", creadoEn: Date.now() } }],
         "Bloque disponible", `Disponible: ${DIAS[dest.dia].toLowerCase()} ${dest.inicio}.`);
     } });
   }));
@@ -2044,7 +2052,13 @@ function conectarArrastreHorario(v){
 
 /* ---- mi horario (desde la agenda) ---- */
 let semanaMH = 0;
+let mhModo = (() => { try { return localStorage.getItem("rincon-mh") || "fijo"; } catch (e) { return "fijo"; } })();
+const selectorMH = () => `<div class="seg" role="group" aria-label="Qué horario ver"><button type="button" data-mh="fijo" aria-pressed="${mhModo === "fijo"}">Horario fijo</button><button type="button" data-mh="agenda" aria-pressed="${mhModo === "agenda"}">Semana de la agenda</button></div>`;
+/** En modo «Compartir», ¿se puede enseñar este alumno/pareja/grupo? */
+const pasaPrivDest = d => !modoPrivado || d.alumnos.every(id => { const a = (S.rincon.alumnos || []).find(x => x.id === id); return !a || pasaFiltroPriv(a.academiaId); });
+const profVista = () => location.hash.slice(1) === "profe-horario" ? YO : hProf;
 function vMiHorario(){
+  if (mhModo === "fijo") return vHorarioCoord(true);
   const lunes = new Date(); lunes.setHours(0, 0, 0, 0); lunes.setDate(lunes.getDate() - ((lunes.getDay() + 6) % 7) + semanaMH * 7);
   const dias = [1, 2, 3, 4, 5, 6, 7].map(dia => { const d = new Date(lunes); d.setDate(d.getDate() + dia - 1); return { dia, fecha: dayKey(d), etiqueta: `${DIAS_C[dia]} ${d.getDate()}` }; });
   const fechas = new Map(dias.map(d => [d.fecha, d.dia])), tipos = tiposAgenda(), ac = academias();
@@ -2063,8 +2077,8 @@ function vMiHorario(){
     `<div class="monthnav"><button class="iconbtn" type="button" data-sem="-1" aria-label="Semana anterior">${ic("left")}</button><button class="iconbtn" type="button" data-sem="1" aria-label="Semana siguiente">${ic("right")}</button></div><span class="muted">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres</span>`,
     rejilla({ dias: usados, bloques, libres, vacioClic: false, altoDisponible: altoFS() }));
   return `${aviso()}
-  ${head("Mi espacio de profe", "Mi horario", "Tu semana tal y como está en tu agenda, con tus horas libres en verde dentro de tu horario de trabajo. Horas de España.", `<div class="headside">${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaYo">Mi horario de trabajo</button>` : ""}</div>`, "var(--burdeos)")}
-  <div class="tools"><div class="monthnav"><button class="iconbtn" type="button" data-sem="-1" aria-label="Semana anterior">${ic("left")}</button><b>${lunes.getDate()} ${MN[lunes.getMonth()].slice(0, 3)} – ${fin.getDate()} ${MN[fin.getMonth()].slice(0, 3)}</b><button class="iconbtn" type="button" data-sem="1" aria-label="Semana siguiente">${ic("right")}</button></div>
+  ${head("Mi espacio de profe", "Mi horario", "Tu semana tal y como está en tu agenda (solo se lee), con tus horas libres en verde dentro de tu horario de trabajo. Horas de España.", `<div class="headside">${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaYo">Mi horario de trabajo</button>` : ""}</div>`, "var(--burdeos)")}
+  <div class="tools">${selectorMH()}<div class="monthnav"><button class="iconbtn" type="button" data-sem="-1" aria-label="Semana anterior">${ic("left")}</button><b>${lunes.getDate()} ${MN[lunes.getMonth()].slice(0, 3)} – ${fin.getDate()} ${MN[fin.getMonth()].slice(0, 3)}</b><button class="iconbtn" type="button" data-sem="1" aria-label="Semana siguiente">${ic("right")}</button></div>
     ${semanaMH ? `<button class="link" type="button" data-sem="0">Esta semana</button>` : ""}
     <span class="muted" style="font-size:.85rem">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres</span></div>
   ${rejilla({ dias: usados, bloques, libres, vacioClic: false })}`;
@@ -2431,11 +2445,12 @@ function pintar(){
   v.querySelectorAll("[data-mcambiar]").forEach(b => b.onclick = () => formCambiar(prop(b.dataset.mcambiar)));
   v.querySelectorAll("[data-gconfirmar]").forEach(b => b.onclick = () => accionGrupo(b.dataset.gconfirmar, "confirmar"));
   v.querySelectorAll("[data-hprof]").forEach(b => b.onclick = () => { hProf = b.dataset.hprof; render(); });
+  v.querySelectorAll("[data-mh]").forEach(b => b.onclick = () => { mhModo = b.dataset.mh; try { localStorage.setItem("rincon-mh", mhModo); } catch (e) {} render(); });
   v.querySelectorAll("[data-sem]").forEach(b => b.onclick = () => { semanaMH = b.dataset.sem === "0" ? 0 : semanaMH + Number(b.dataset.sem); render(); });
-  const co = v.querySelector("#colocar"); if (co) co.onclick = () => formHorario(hProf, null);
+  const co = v.querySelector("#colocar"); if (co) co.onclick = () => formHorario(profVista(), null);
   const jb = v.querySelector("#jornadaBtn"); if (jb) jb.onclick = () => formJornada(hProf);
   const jy = v.querySelector("#jornadaYo"); if (jy) jy.onclick = () => formJornada(YO);
-  v.querySelectorAll("[data-colocar]").forEach(b => b.onclick = () => { if (Date.now() - arrFin < 300) return; const [tipo, id] = b.dataset.colocar.split(":"); formHorario(hProf, null, { destino: { tipo, id } }); });
+  v.querySelectorAll("[data-colocar]").forEach(b => b.onclick = () => { if (Date.now() - arrFin < 300) return; const [tipo, id] = b.dataset.colocar.split(":"); formHorario(profVista(), null, { destino: { tipo, id } }); });
   v.querySelectorAll("[data-horario]").forEach(el => el.onclick = e => { e.stopPropagation(); if (Date.now() - arrFin < 300) return; const h = (S.rincon.horarios || []).find(x => x.id === el.dataset.horario); if (h && puedeEscribir()) formHorario(h.profesorId, h); });
   const fon = v.querySelector("#fsOn"); if (fon) fon.onclick = entrarFS;
   const dbt = v.querySelector("#deshacerBtn"); if (dbt) dbt.onclick = deshacer;
@@ -2444,7 +2459,7 @@ function pintar(){
   v.querySelectorAll(".rj-col[data-vacio]").forEach(col => col.onclick = e => {
     if (e.target.closest(".rj-bloque") || Date.now() - arrFin < 300) return;
     const r = col.getBoundingClientRect(), m0 = Number(col.dataset.desde) + Math.round((e.clientY - r.top) / Number(col.dataset.px) / 30) * 30;
-    formHorario(hProf, null, { dia: Number(col.dataset.dia), inicio: hhmmA(Math.max(0, Math.min(m0, 23 * 60))) });
+    formHorario(profVista(), null, { dia: Number(col.dataset.dia), inicio: hhmmA(Math.max(0, Math.min(m0, 23 * 60))) });
   });
   v.querySelectorAll("[data-geditar]").forEach(b => b.onclick = () => formEditarGrupo(b.dataset.geditar));
   v.querySelectorAll("[data-gdisolver]").forEach(b => b.onclick = () => accionGrupo(b.dataset.gdisolver, "disolver"));
@@ -2528,7 +2543,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30i");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30j");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2547,7 +2562,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30i");
+    D = await import("./datos.js?v=2026-11-30j");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
