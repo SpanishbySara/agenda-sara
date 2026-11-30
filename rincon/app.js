@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30m";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30m";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30m";
+export const VERSION = "2026-11-30n";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30n";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30n";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -663,7 +663,7 @@ function propuestasGuardadas(){
   return (S.rincon.propuestas || []).filter(p => p.estado === "guardada" && !p.miembros.some(id => ocupados.has(id))).map(p => {
     const ms = p.miembros.map(id => porId.get(id)).filter(Boolean);
     if (ms.length !== p.miembros.length) return null;
-    return { clave: p.clave, miembros: ms, ...(ms.length === 2 ? puntuarPareja(ms[0], ms[1]) : puntuarGrupo(ms)) };
+    return { clave: p.clave, miembros: ms, nombre: p.nombre || "", profesorId: p.profesorId || "", horario: p.horario || "", ...(ms.length === 2 ? puntuarPareja(ms[0], ms[1]) : puntuarGrupo(ms)) };
   }).filter(Boolean);
 }
 function vMatching(){
@@ -735,7 +735,7 @@ function vGrupos(){
   const deProf = x => !gProf || x.profesorId === gProf;
   const guardTodas = propuestasGuardadas();
   for (const x of guardTodas) propuestasVista.set(x.clave, x);
-  const guard = guardTodas.filter(x => !gProf || x.miembros.some(m => m.profesorId === gProf));
+  const guard = guardTodas.filter(x => !gProf || x.profesorId === gProf || x.miembros.some(m => m.profesorId === gProf));
   const g = (S.rincon.grupos || []).filter(deProf), prueba = g.filter(x => x.estado === "prueba"), fijos = g.filter(x => x.estado === "activo"), fin = g.filter(x => x.estado === "finalizado");
   const profesUsadas = [YO, ...profesoras().map(p => p.id)];
   const al = new Map(alumnadoIrene().map(a => [a.id, a]));
@@ -745,11 +745,11 @@ function vGrupos(){
     <td><b>${esc(x.nombre)}</b>${nombresDe(x) && nombresDe(x) !== x.nombre ? `<small>${esc(nombresDe(x))}</small>` : ""}</td><td>${tipoGrupo(x)}</td><td>${etiquetaProf(x.profesorId)}</td><td><small>${x.horario ? esc(x.horario) + "<br>" : ""}desde ${desde(x)}</small></td>
     <td class="acciones">${puedeEscribir() && x.estado !== "finalizado" ? `${x.estado === "prueba" ? `<button class="link" type="button" data-gconfirmar="${x.id}">Confirmar fijo</button>` : ""}<button class="link" type="button" data-geditar="${x.id}">Editar</button><button class="link danger-l" type="button" data-gdisolver="${x.id}">Disolver</button>` : ""}</td></tr>`;
   const filaProp = x => { const [cls, txt] = COMPAT[x.compatibilidad]; const profs = [...new Set(x.miembros.map(m => m.profesorId ? nombreProf(m.profesorId) : "sin profesora"))];
-    const pc = [...new Set(x.miembros.map(m => m.profesorId))].length === 1 ? colorProf(x.miembros[0].profesorId) : "var(--line)";
+    const pc = x.profesorId ? colorProf(x.profesorId) : [...new Set(x.miembros.map(m => m.profesorId))].length === 1 ? colorProf(x.miembros[0].profesorId) : "var(--line)";
     return `<tr class="static franja" style="--pc:${pc}"><td><span class="pill mute">Propuesta</span></td>
-    <td><b>${esc(nombresY(x.miembros.map(m => m.nombre)))}</b><small title="${esc([...x.motivos.map(t => "✓ " + t), ...x.avisos.map(t => "! " + t)].join("\n"))}"><span class="pill ${cls} mini">${txt.replace("Compatibilidad ", "").replace(" compatibilidad", "")}</span> ${x.puntos}/100${x.avisos.length ? ` · <span class="aviso-t">${esc(x.avisos[0])}</span>` : ""}</small></td>
-    <td>${x.miembros.length === 2 ? "Pareja" : "Grupo de " + x.miembros.length}</td><td>${[...new Set(x.miembros.map(m => m.profesorId || ""))].map(etiquetaProf).join(" ")}</td><td></td>
-    <td class="acciones">${puedeEscribir() ? `<button class="link" type="button" data-maprobar="${esc(x.clave)}">Aprobar</button><button class="link" type="button" data-mcambiar="${esc(x.clave)}">Cambiar</button><button class="link" type="button" data-mquitar="${esc(x.clave)}">Quitar</button>` : ""}</td></tr>`; };
+    <td><b>${esc(x.nombre || nombresY(x.miembros.map(m => m.nombre)))}</b>${x.nombre && x.nombre !== nombresY(x.miembros.map(m => m.nombre)) ? `<small>${esc(nombresY(x.miembros.map(m => m.nombre)))}</small>` : ""}<small title="${esc([...x.motivos.map(t => "✓ " + t), ...x.avisos.map(t => "! " + t)].join("\n"))}"><span class="pill ${cls} mini">${txt.replace("Compatibilidad ", "").replace(" compatibilidad", "")}</span> ${x.puntos}/100${x.avisos.length ? ` · <span class="aviso-t">${esc(x.avisos[0])}</span>` : ""}</small></td>
+    <td>${x.miembros.length === 2 ? "Pareja" : "Grupo de " + x.miembros.length}</td><td>${x.profesorId ? etiquetaProf(x.profesorId) : [...new Set(x.miembros.map(m => m.profesorId || ""))].map(etiquetaProf).join(" ")}</td><td>${x.horario ? `<small>${esc(x.horario)}</small>` : ""}</td>
+    <td class="acciones">${puedeEscribir() ? `<button class="link" type="button" data-maprobar="${esc(x.clave)}">Empezar</button><button class="link" type="button" data-mcambiar="${esc(x.clave)}">Cambiar</button><button class="link" type="button" data-mquitar="${esc(x.clave)}">Quitar</button>` : ""}</td></tr>`; };
   const filas = { propuestas: guard.map(filaProp), prueba: prueba.map(filaGrupo), fijos: fijos.map(filaGrupo) };
   const ver = gFiltro === "todos" ? [...filas.prueba, ...filas.fijos, ...filas.propuestas] : filas[gFiltro] || [];
   const seg = [["todos", "Todos", guard.length + prueba.length + fijos.length], ["propuestas", "Propuestas", guard.length], ["prueba", "En prueba", prueba.length], ["fijos", "Fijos", fijos.length]];
@@ -764,26 +764,40 @@ function vGrupos(){
 
 /** Aprobar: crea la pareja o el grupo (de prueba o definitivo) y asigna profesora y modalidad a cada alumno. */
 function formAprobar(pr){
-  const tam = pr.miembros.length, profs = [...new Set(pr.miembros.map(m => m.profesorId).filter(Boolean))];
-  const m = modal(`<h2>Aprobar ${tam === 2 ? "pareja" : "grupo de " + tam}</h2>
+  const tam = pr.miembros.length, profs = [...new Set(pr.miembros.map(m => m.profesorId).filter(Boolean))], ant = propuestaDe(pr.clave) || {}, cual = tam === 2 ? "pareja" : "grupo";
+  const m = modal(`<h2>${tam === 2 ? "Pareja" : "Grupo de " + tam}</h2>
     <p class="muted">${esc(pr.miembros.map(x => x.nombre).join(", "))} · ${esc(COMPAT[pr.compatibilidad][1].toLowerCase())}</p>
     <form id="fap" class="fgrid" novalidate>
-      <label class="field full">Nombre<input id="ap_nombre" value="${esc(tam === 2 ? pr.miembros.map(x => x.nombre.split(" ")[0]).join(" y ") : "Grupo " + (pr.miembros[0].nivel || ""))}" maxlength="60"></label>
-      <label class="field">Profesora<select id="ap_prof"><option value="${YO}"${profs.length && profs.every(x => x === YO) ? " selected" : ""}>Sara (yo)</option>${profesoras().map(p => `<option value="${p.id}"${profs.find(x => x !== YO) === p.id ? " selected" : ""}>${esc(p.nombre)}</option>`).join("")}</select></label>
-      <label class="field">Horario (opcional)<input id="ap_hor" value="${esc(pr.huecos && pr.huecos.length ? textoHuecos(pr.huecos.slice(0, 1)) : "")}" maxlength="80" placeholder="Ej.: miércoles 18:00"></label>
-      <label class="check full"><input type="checkbox" id="ap_prueba" checked> Empezar como ${tam === 2 ? "pareja" : "grupo"} de prueba (después lo confirmas como definitivo)</label>
+      <label class="field full">Nombre<input id="ap_nombre" value="${esc(ant.nombre || (tam === 2 ? pr.miembros.map(x => x.nombre.split(" ")[0]).join(" y ") : "Grupo " + (pr.miembros[0].nivel || "")))}" maxlength="60"></label>
+      <label class="field">Profesora<select id="ap_prof"><option value="${YO}"${ant.profesorId ? (ant.profesorId === YO ? " selected" : "") : profs.length && profs.every(x => x === YO) ? " selected" : ""}>Sara (yo)</option>${profesoras().map(p => `<option value="${p.id}"${(ant.profesorId ? ant.profesorId === p.id : profs.find(x => x !== YO) === p.id) ? " selected" : ""}>${esc(p.nombre)}</option>`).join("")}</select></label>
+      <label class="field">Horario (opcional)<input id="ap_hor" value="${esc(ant.horario || (pr.huecos && pr.huecos.length ? textoHuecos(pr.huecos.slice(0, 1)) : ""))}" maxlength="80" placeholder="Ej.: miércoles 18:00"></label>
+      <fieldset class="field full"><legend>¿Cómo queda?</legend><div class="estados">
+        <label class="check"><input type="radio" name="ap_estado" value="propuesta"> <b>Propuesta</b> · solo es la idea: aún no dan clase juntos (no cambia nada de los alumnos)</label>
+        <label class="check"><input type="radio" name="ap_estado" value="prueba" checked> <b>En prueba</b> · empiezan a dar clase juntos; después lo confirmas</label>
+        <label class="check"><input type="radio" name="ap_estado" value="activo"> <b>Fija</b> · ya es definitiva</label></div></fieldset>
       ${profs.length > 1 || pr.miembros.some(x => !x.profesorId) ? `<p class="banner full">Todos pasarán a la profesora que elijas.${profs.includes(YO) ? " Si eliges a otra profesora, tus alumnos dejarán de estar en Mis alumnos (sus clases dadas siguen en tu historial y tu factura)." : ""}</p>` : ""}
       <p class="err full" id="f_err" hidden></p>
-      <div class="mfoot full"><button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary oliva">Aprobar</button></div>
+      <div class="mfoot full"><button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary oliva" id="ap_ok">Guardar</button></div>
     </form>`);
+  const estadoSel = () => m.querySelector("input[name=ap_estado]:checked").value;
+  const syncEst = () => { const pp = estadoSel() === "propuesta"; m.querySelector("#ap_ok").textContent = pp ? "Guardar como propuesta" : estadoSel() === "prueba" ? "Empezar la prueba" : "Guardar como fija"; const bn = m.querySelector(".banner"); if (bn) bn.hidden = pp; };
+  m.querySelectorAll("input[name=ap_estado]").forEach(r => r.onchange = syncEst); syncEst();
   m.querySelector("#fap").onsubmit = e => {
     e.preventDefault();
     const err = m.querySelector("#f_err"), nombre = m.querySelector("#ap_nombre").value.trim(), profesorId = m.querySelector("#ap_prof").value;
     if (!nombre) { err.textContent = "Escribe un nombre."; err.hidden = false; return; }
     if (!profesorId) { err.textContent = "Añade primero a la profesora en «Profesorado»."; err.hidden = false; return; }
+    if (estadoSel() === "propuesta") {
+      const prev = propuestaDe(pr.clave);
+      guardar([{ coleccion: "propuestas", id: prev ? prev.id : D.nuevoId("propuestas", "pp"), nuevo: !prev, datos: { clave: pr.clave, miembros: pr.miembros.map(x => x.id), estado: "guardada",
+        puntuacionAlDecidir: pr.puntos, compatibilidad: pr.compatibilidad, motivos: pr.motivos, decididoEn: hoyK(), nombre, profesorId, horario: m.querySelector("#ap_hor").value.trim() } }],
+        "Guardar propuesta", `${nombre} guardado como propuesta.`);
+      return;
+    }
+    const enPrueba = estadoSel() === "prueba";
     const hoy = hoyK(), gid = D.nuevoId("grupos", "gr"), modalidad = tam === 2 ? "pareja" : "grupo" + tam, niveles = pr.miembros.map(x => x.nivel).filter(Boolean);
     const cambios = [{ coleccion: "grupos", id: gid, nuevo: true, datos: { tipo: tam === 2 ? "pareja" : "grupo", tamano: tam, nombre, academiaId: IRENE, nivel: niveles.sort()[0] || "", profesorId,
-      estado: m.querySelector("#ap_prueba").checked ? "prueba" : "activo", horario: m.querySelector("#ap_hor").value.trim(), propuestaClave: pr.clave,
+      estado: enPrueba ? "prueba" : "activo", horario: m.querySelector("#ap_hor").value.trim(), propuestaClave: pr.clave,
       miembros: pr.miembros.map(x => ({ alumnoId: x.id, desde: hoy, hasta: null })), creadoEn: Date.now() } }];
     const prev = propuestaDe(pr.clave);
     cambios.push({ coleccion: "propuestas", id: prev ? prev.id : D.nuevoId("propuestas", "pp"), nuevo: !prev, datos: { clave: pr.clave, miembros: pr.miembros.map(x => x.id), estado: "aprobada",
@@ -793,7 +807,7 @@ function formAprobar(pr){
       cambios.push(...cambiosAsignar(a, profesorId, null, null));
       if (["pendiente", "propuesta"].includes(a.estado) || a.soloIndividual) cambios.push({ coleccion: "alumnos", id: a.id, datos: { ...sinId(a), estado: ["pendiente", "propuesta"].includes(a.estado) ? "activo" : a.estado, soloIndividual: false } });
     }
-    guardar(cambios, "Aprobar " + modLabel(modalidad).toLowerCase(), `${nombre} ${m.querySelector("#ap_prueba").checked ? "creado como prueba" : "creado"}.`);
+    guardar(cambios, "Aprobar " + modLabel(modalidad).toLowerCase(), `${nombre} ${enPrueba ? "empieza en prueba" : "creado como fijo"}.`);
   };
 }
 
@@ -2618,7 +2632,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30m");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30n");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2637,7 +2651,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30m");
+    D = await import("./datos.js?v=2026-11-30n");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
