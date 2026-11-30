@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30e";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30e";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30e";
+export const VERSION = "2026-11-30f";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30f";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30f";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -1777,10 +1777,11 @@ function huecosLibres(jornada, ocupados){
 }
 const durTxt = m => m >= 60 ? (m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`) : `${m} min`;
 /** Rejilla semanal. bloques: [{dia, ini, fin, titulo, sub, color, attrs, aviso}] · libres: [{dia, ini, fin}] */
-function rejilla({ dias, bloques, libres, vacioClic }){
+function rejilla({ dias, bloques, libres, vacioClic, altoDisponible }){
   const todos = [...bloques, ...libres];
   const desde = Math.floor(Math.min(9 * 60, ...todos.map(b => b.ini)) / 60) * 60, hasta = Math.ceil(Math.max(22 * 60, ...todos.map(b => b.fin)) / 60) * 60;
-  const PX = 0.9, alto = (hasta - desde) * PX;
+  // En pantalla completa la escala se ajusta para que quepa todo el día sin desplazarse.
+  const PX = altoDisponible ? Math.max(0.45, Math.min(1.6, altoDisponible / (hasta - desde))) : 0.9, alto = (hasta - desde) * PX;
   const horas = []; for (let h = desde; h <= hasta; h += 60) horas.push(h);
   return `<div class="rejilla-wrap"><div class="rejilla" style="--dias:${dias.length}">
     <div class="rj-esquina"></div>${dias.map(d => `<div class="rj-dia">${d.etiqueta}</div>`).join("")}
@@ -1793,6 +1794,19 @@ function rejilla({ dias, bloques, libres, vacioClic }){
   </div></div>`;
 }
 const hhmmA = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+
+/* ---- pantalla completa ---- */
+let horarioFS = false;
+const altoFS = () => Math.max(300, window.innerHeight - 130);
+const botonFS = () => `<button class="btn" type="button" id="fsOn">⛶ Pantalla completa</button>`;
+const envolverFS = (titulo, extra, grid) => `<div class="horario-fs"><div class="fs-cab"><h2>${titulo}</h2>${extra}<button class="btn" type="button" id="fsOff">Salir ✕</button></div>${grid}</div>`;
+// La pantalla completa se pide para toda la página (no se redibuja); el horario la ocupa entera con CSS.
+function entrarFS(){ horarioFS = true; render(); const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); }
+function salirFS(){ horarioFS = false; if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); render(); }
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && horarioFS) { horarioFS = false; render(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && horarioFS && !document.querySelector(".modal")) salirFS(); });
+let fsResize = null;
+window.addEventListener("resize", () => { if (!horarioFS) return; clearTimeout(fsResize); fsResize = setTimeout(render, 150); });
 
 /* ---- horario de una profesora (Jefa de estudios) ---- */
 const horariosDe = profId => (S.rincon.horarios || []).filter(h => h.profesorId === profId);
@@ -1838,9 +1852,11 @@ function vHorarioCoord(){
   const sinHora = dests.filter(d => !hs.some(h => h.destino && h.destino.tipo === d.tipo && h.destino.id === d.id));
   const dias = [1, 2, 3, 4, 5, 6, 7].filter(dia => dia <= 5 || hs.some(h => h.dia === dia) || jornada.some(j => j.dia === dia)).map(dia => ({ dia, etiqueta: DIAS_C[dia] }));
   const libreTotal = libres.reduce((t, l) => t + l.fin - l.ini, 0), ocupado = bloques.reduce((t, b) => t + b.fin - b.ini, 0);
+  if (horarioFS) return envolverFS(`Horario · ${esc(nombreProf(hProf))}`, `<span class="muted">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres</span>${leyendaClases()}`,
+    rejilla({ dias, bloques, libres, vacioClic: puedeEscribir(), altoDisponible: altoFS() }));
   return `${aviso()}
   ${headCoord("Horarios", "Coloca a los alumnos, parejas y grupos de cada profesora y mira sus horas libres. Pulsa un hueco para colocar una clase o una clase para moverla. Horas de España.",
-    puedeEscribir() ? `<div class="headside"><button class="btn" type="button" id="jornadaBtn">Horario de trabajo</button><button class="btn primary oliva" type="button" id="colocar">+ Colocar clase</button></div>` : "")}
+    `<div class="headside">${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaBtn">Horario de trabajo</button><button class="btn primary oliva" type="button" id="colocar">+ Colocar clase</button>` : ""}</div>`)}
   <div class="tools"><div class="seg profes" role="group" aria-label="Profesora">${profs.map(p => `<button type="button" data-hprof="${p.id}" aria-pressed="${hProf === p.id}" style="--pc:${colorProf(p.id)}"><i></i>${esc(p.nombre)}</button>`).join("")}</div>
     <span class="muted" style="font-size:.85rem">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres a la semana</span>${leyendaClases()}</div>
   <div class="horario-cols">
@@ -1987,8 +2003,11 @@ function vMiHorario(){
   const usados = dias.filter(d => d.dia <= 5 || bloques.some(b => b.dia === d.dia) || jornada.some(j => j.dia === d.dia));
   const libreTotal = libres.reduce((t, l) => t + l.fin - l.ini, 0), ocupado = bloques.reduce((t, b) => t + b.fin - b.ini, 0);
   const fin = new Date(lunes); fin.setDate(fin.getDate() + 6);
+  if (horarioFS) return envolverFS(`Mi horario · ${lunes.getDate()} ${MN[lunes.getMonth()].slice(0, 3)} – ${fin.getDate()} ${MN[fin.getMonth()].slice(0, 3)}`,
+    `<div class="monthnav"><button class="iconbtn" type="button" data-sem="-1" aria-label="Semana anterior">${ic("left")}</button><button class="iconbtn" type="button" data-sem="1" aria-label="Semana siguiente">${ic("right")}</button></div><span class="muted">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres</span>`,
+    rejilla({ dias: usados, bloques, libres, vacioClic: false, altoDisponible: altoFS() }));
   return `${aviso()}
-  ${head("Mi espacio de profe", "Mi horario", "Tu semana tal y como está en tu agenda, con tus horas libres en verde dentro de tu horario de trabajo. Horas de España.", puedeEscribir() ? `<button class="btn" type="button" id="jornadaYo">Mi horario de trabajo</button>` : "", "var(--burdeos)")}
+  ${head("Mi espacio de profe", "Mi horario", "Tu semana tal y como está en tu agenda, con tus horas libres en verde dentro de tu horario de trabajo. Horas de España.", `<div class="headside">${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaYo">Mi horario de trabajo</button>` : ""}</div>`, "var(--burdeos)")}
   <div class="tools"><div class="monthnav"><button class="iconbtn" type="button" data-sem="-1" aria-label="Semana anterior">${ic("left")}</button><b>${lunes.getDate()} ${MN[lunes.getMonth()].slice(0, 3)} – ${fin.getDate()} ${MN[fin.getMonth()].slice(0, 3)}</b><button class="iconbtn" type="button" data-sem="1" aria-label="Semana siguiente">${ic("right")}</button></div>
     ${semanaMH ? `<button class="link" type="button" data-sem="0">Esta semana</button>` : ""}
     <span class="muted" style="font-size:.85rem">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres</span></div>
@@ -2362,6 +2381,8 @@ function pintar(){
   const jy = v.querySelector("#jornadaYo"); if (jy) jy.onclick = () => formJornada(YO);
   v.querySelectorAll("[data-colocar]").forEach(b => b.onclick = () => { if (Date.now() - arrFin < 300) return; const [tipo, id] = b.dataset.colocar.split(":"); formHorario(hProf, null, { destino: { tipo, id } }); });
   v.querySelectorAll("[data-horario]").forEach(el => el.onclick = e => { e.stopPropagation(); if (Date.now() - arrFin < 300) return; const h = (S.rincon.horarios || []).find(x => x.id === el.dataset.horario); if (h && puedeEscribir()) formHorario(h.profesorId, h); });
+  const fon = v.querySelector("#fsOn"); if (fon) fon.onclick = entrarFS;
+  const foff = v.querySelector("#fsOff"); if (foff) foff.onclick = salirFS;
   conectarArrastreHorario(v);
   v.querySelectorAll(".rj-col[data-vacio]").forEach(col => col.onclick = e => {
     if (e.target.closest(".rj-bloque") || Date.now() - arrFin < 300) return;
@@ -2412,7 +2433,7 @@ function pintar(){
 
 /* ================= arranque ================= */
 let lastHash = location.hash;
-window.addEventListener("hashchange", () => { const same = location.hash === lastHash; lastHash = location.hash; render(); if (!same) window.scrollTo(0, 0); });
+window.addEventListener("hashchange", () => { if (horarioFS) { horarioFS = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } const same = location.hash === lastHash; lastHash = location.hash; render(); if (!same) window.scrollTo(0, 0); });
 // En el ordenador, ☰ oculta o muestra el menú lateral (se recuerda); en el móvil lo abre como panel.
 try { if (localStorage.getItem("rincon-menu") === "oculto") document.body.classList.add("menu-oculto"); } catch (e) {}
 $("#menuBtn").onclick = () => {
@@ -2450,7 +2471,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30e");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30f");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2469,7 +2490,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30e");
+    D = await import("./datos.js?v=2026-11-30f");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";

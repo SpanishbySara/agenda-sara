@@ -508,3 +508,14 @@ body.arrastrando, body.arrastrando *{cursor:grabbing!important;user-select:none!
   body.menu-oculto .side{display:none}
   body.menu-oculto .view{max-width:1480px}
 }
+
+/* ---------- horario en pantalla completa ---------- */
+.horario-fs{position:fixed;inset:0;z-index:85;background:var(--bg);display:flex;flex-direction:column;gap:12px;
+  padding-block:calc(14px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-bottom,0px));padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+.fs-cab{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.fs-cab h2{font-size:1.5rem;margin-right:auto}
+.fs-cab .leyenda-cl{margin-left:0}
+.horario-fs .rejilla-wrap{flex:1;overflow:auto}
+.horario-fs .rejilla{grid-template-columns:52px repeat(var(--dias),minmax(120px,1fr))}
+.horario-fs .rj-bloque b{font-size:.9rem}
+.horario-fs .rj-bloque small{font-size:.76rem}
