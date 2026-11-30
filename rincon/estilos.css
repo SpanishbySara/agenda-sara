@@ -484,3 +484,14 @@ table.compacta td.acciones .link{display:inline-block;margin:2px 0 2px 12px}
 .sinhora ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .sinhora small{display:block;color:var(--muted);font-size:.76rem}
 .rj-horas span:first-child{transform:none;top:2px!important}
+
+/* ---------- arrastrar en el horario ---------- */
+.arrastrable{display:grid!important;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-items:center;cursor:grab;padding:6px 8px;border-radius:10px;border:1px solid var(--line-soft);background:var(--bg);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.arrastrable small{grid-column:2}
+.arrastrable .asa{grid-row:1 / span 2;color:var(--muted);letter-spacing:-2px;font-size:.8rem}
+.rj-bloque{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+body.arrastrando, body.arrastrando *{cursor:grabbing!important;user-select:none!important}
+.arr-fantasma{position:fixed;z-index:80;pointer-events:none;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:10px;padding:6px 10px;font-size:.82rem;display:flex;flex-direction:column}
+.arr-fantasma small{color:var(--oliva);font-weight:600}
+.rj-col.rj-destino{background:color-mix(in srgb,var(--oliva) 8%,transparent)}
+.sinhora.rj-destino{outline:2px dashed var(--urgent);outline-offset:-4px}
