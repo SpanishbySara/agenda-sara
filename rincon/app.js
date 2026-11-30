@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30p";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30p";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30p";
+export const VERSION = "2026-11-30q";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30q";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30q";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -669,7 +669,9 @@ function propuestasGuardadas(){
 function vMatching(){
   const cand = candidatosMatching(), porId = new Map(alumnadoCoord().map(a => [a.id, perfilMatch(a)]));
   const excluir = new Set((S.rincon.propuestas || []).filter(p => ["rechazada", "aprobada", "guardada"].includes(p.estado)).map(p => p.clave));
-  const lista = proponer(cand, mTam, { excluir, limite: 30 });
+  // las 30 mejores, y además la mejor de cada alumno que no haya salido (para que nadie se quede fuera de la lista)
+  const todas = proponer(cand, mTam, { excluir, limite: 5000 }), lista = todas.slice(0, 30), salen = new Set(lista.flatMap(x => x.miembros.map(m => m.id)));
+  for (const x of todas.slice(30)) if (x.miembros.some(m => !salen.has(m.id))) { lista.push(x); x.miembros.forEach(m => salen.add(m.id)); }
   const guardadas = propuestasGuardadas();
   propuestasVista = new Map([...lista, ...guardadas].map(x => [x.clave, x]));
   const grupos = gruposVivos().sort((a, b) => (a.estado === "prueba" ? 0 : 1) - (b.estado === "prueba" ? 0 : 1));
@@ -684,9 +686,23 @@ function vMatching(){
   <section class="section"><header><h2>Propuestas</h2><span class="muted" style="font-size:.8rem">${plural(cand.length, "alumno disponible", "alumnos disponibles")}</span></header>
     ${lista.length ? `<div class="propuestas">${lista.map(x => tarjetaPropuesta(x)).join("")}</div>`
       : `<p class="empty">${cand.length < mTam ? `Hacen falta al menos ${mTam} alumnos sin pareja ni grupo. Los marcados como «solo clases individuales» no entran.` : "No hay más propuestas nuevas."}</p>`}</section>
+  ${quienEntraMatching(cand)}
   <p class="note">Puntos: nivel (35), disponibilidad (30), edad (15), profesora (10) y objetivos o aficiones en común (10). Si no coinciden en ningún hueco, la compatibilidad es baja; si falta la disponibilidad de alguien, como mucho media.</p>`;
 }
 
+/** Lista de quién entra en el matching y por qué no entran los demás. */
+function quienEntraMatching(cand){
+  const dentro = new Set(cand.map(x => x.id)), ocup = enGrupo();
+  const motivo = a => { if (a.estado === "finalizado") return "Finalizado"; if (a.estado === "pausa") return "En pausa"; if (ocup.has(a.id)) { const c = companeros(a.id); return c ? `Ya en ${c.g.tipo === "pareja" ? "pareja" : "grupo"} (${c.g.nombre}${c.g.estado === "prueba" ? ", en prueba" : ""})` : "Ya en pareja o grupo"; }
+    if (a.soloIndividual) return "Solo clases individuales"; return "No es de la profesora elegida"; };
+  const filas = alumnadoIrene().filter(a => a.estado !== "finalizado").map(a => { const act = asignacionActual(a.id); return { a, prof: act ? act.profesorId : (misAlumnos().some(x => x.id === a.id) ? YO : ""), entra: dentro.has(a.id) }; })
+    .filter(x => x.entra || !mProf || x.prof === mProf || (mProf === "-" && !x.prof))
+    .sort((x, y) => y.entra - x.entra || nombreCompleto(x.a).localeCompare(nombreCompleto(y.a), "es"));
+  const fuera = filas.filter(x => !x.entra);
+  return `<details class="ayuda"${fuera.length ? "" : ""}><summary>¿Quién entra en el matching? <span class="muted">${filas.length - fuera.length} entran · ${fuera.length} no entran</span></summary>
+    <div class="twrap" style="margin-top:8px"><table class="compacta"><thead><tr><th>Alumno</th><th>Profesora</th><th>Nivel</th><th>¿Entra?</th></tr></thead><tbody>${filas.map(x => `<tr class="static"><td><b>${esc(nombreCompleto(x.a))}</b></td><td>${etiquetaProf(x.prof)}</td><td>${esc(nivelActual(x.a) || "—")}</td><td>${x.entra ? `<span class="pill ok mini">Sí</span>` : `<span class="muted">${esc(motivo(x.a))}</span>`}</td></tr>`).join("")}</tbody></table></div>
+    <p class="muted" style="font-size:.8rem;margin:6px 0 0">Para que alguien entre: quita «solo clases individuales» en su ficha, cambia su estado o disuelve su pareja o grupo.</p></details>`;
+}
 /** Pareja o grupo actual de un alumno y sus compañeros. */
 function companeros(alumnoId){
   const g = gruposVivos().find(x => (x.miembros || []).some(m => m.alumnoId === alumnoId && (!m.hasta || m.hasta > hoyK())));
@@ -2644,7 +2660,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30p");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30q");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2663,7 +2679,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30p");
+    D = await import("./datos.js?v=2026-11-30q");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
