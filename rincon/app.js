@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30h";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30h";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30h";
+export const VERSION = "2026-11-30i";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30i";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30i";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -1058,8 +1058,14 @@ function baseInicial(){
   return out;
 }
 
-async function guardar(cambios, motivo, ok){
-  try { await D.guardar(cambios, motivo); cerrarModal(); if (ok) flash(ok); }
+/* deshacer: solo para cambios del horario (colocar, mover, quitar, disponibles) */
+const pilaDeshacer = [];
+async function guardar(cambios, motivo, ok, esDeshacer){
+  const deshacible = !esDeshacer && cambios.length && cambios.every(c => c.coleccion === "horarios");
+  const antes = deshacible ? cambios.map(c => { const prev = (S.rincon.horarios || []).find(x => x.id === c.id); return { coleccion: "horarios", id: c.id, nuevo: !prev ? false : c.datos === null, datos: prev ? sinId(prev) : null }; }) : null;
+  try { await D.guardar(cambios, motivo); cerrarModal();
+    if (antes) { pilaDeshacer.push({ cambios: antes, motivo }); if (pilaDeshacer.length > 30) pilaDeshacer.shift(); }
+    if (ok) flash(ok); else if (antes) render(); }
   catch (e) {
     console.error("No se pudo guardar:", e);
     const err = document.querySelector("#f_err");
@@ -1068,6 +1074,14 @@ async function guardar(cambios, motivo, ok){
   }
 }
 
+function deshacer(){
+  const u = pilaDeshacer.pop(); if (!u) return;
+  guardar(u.cambios, "Deshacer: " + (u.motivo || ""), `Deshecho: ${(u.motivo || "último cambio").toLowerCase()}.`, true);
+}
+const botonDeshacer = () => puedeEscribir() ? `<button class="btn" type="button" id="deshacerBtn"${pilaDeshacer.length ? ` title="Deshacer: ${esc((pilaDeshacer[pilaDeshacer.length - 1].motivo || "").toLowerCase())} (Ctrl+Z)"` : " disabled"}>↶ Deshacer</button>` : "";
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && (location.hash.slice(1) === "coord-horarios") && !document.querySelector(".modal") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { e.preventDefault(); deshacer(); }
+});
 let flashMsg = "";
 function flash(msg){ flashMsg = msg; render(); setTimeout(() => { if (flashMsg === msg) { flashMsg = ""; render(); } }, 4000); }
 
@@ -1858,11 +1872,11 @@ function vHorarioCoord(){
   const dias = [1, 2, 3, 4, 5, 6, 7].filter(dia => dia <= 5 || hs.some(h => h.dia === dia) || jornada.some(j => j.dia === dia)).map(dia => ({ dia, etiqueta: DIAS_C[dia] }));
   const libreTotal = libres.reduce((t, l) => t + l.fin - l.ini, 0), ocupado = bloques.filter(b => b.clase !== "disponible").reduce((t, b) => t + b.fin - b.ini, 0);
   const resumenH = `${durTxt(ocupado)} de clase${dispMin ? ` · ${durTxt(dispMin)} disponibles` : ""} · ${durTxt(libreTotal)} libres`;
-  if (horarioFS) return envolverFS(`Horario · ${esc(nombreProf(hProf))}`, `<span class="muted">${resumenH}</span>${leyendaClases()}`,
+  if (horarioFS) return envolverFS(`Horario · ${esc(nombreProf(hProf))}`, `${botonDeshacer()}<span class="muted">${resumenH}</span>${leyendaClases()}`,
     rejilla({ dias, bloques, libres, vacioClic: puedeEscribir(), altoDisponible: altoFS() }));
   return `${aviso()}
   ${headCoord("Horarios", "Coloca a los alumnos, parejas y grupos de cada profesora y mira sus horas libres. Arrastra los bloques para moverlos o devuélvelos a la lista para quitarlos (también con la ✕). Pulsa un bloque para cambiar día, hora o duración. Horas de España.",
-    `<div class="headside">${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaBtn">Horario de trabajo</button><button class="btn primary oliva" type="button" id="colocar">+ Colocar</button>` : ""}</div>`)}
+    `<div class="headside">${botonDeshacer()}${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaBtn">Horario de trabajo</button><button class="btn primary oliva" type="button" id="colocar">+ Colocar</button>` : ""}</div>`)}
   <div class="tools"><div class="seg profes" role="group" aria-label="Profesora">${profs.map(p => `<button type="button" data-hprof="${p.id}" aria-pressed="${hProf === p.id}" style="--pc:${colorProf(p.id)}"><i></i>${esc(p.nombre)}</button>`).join("")}</div>
     <span class="muted" style="font-size:.85rem">${resumenH} a la semana</span>${leyendaClases()}</div>
   <div class="horario-cols">
@@ -1938,7 +1952,7 @@ let arrFin = 0;   // para no abrir el formulario justo después de soltar
  */
 function arrastrar(el, pd, op){
   const tactil = pd.pointerType === "touch", x0 = pd.clientX, y0 = pd.clientY;
-  let activo = false, timer = null, fantasma = null, destino = null, colAct = null, ultimo = null, raf = 0;
+  let activo = false, timer = null, fantasma = null, destino = null, colAct = null, ultimo = null, raf = 0, previa = null;
   const bloquearScroll = e => { if (activo) e.preventDefault(); };
   const empezar = () => {
     activo = true; document.body.classList.add("arrastrando");
@@ -1948,7 +1962,7 @@ function arrastrar(el, pd, op){
     mover(pd);
   };
   const limpiar = () => {
-    clearTimeout(timer); cancelAnimationFrame(raf); raf = 0;
+    clearTimeout(timer); cancelAnimationFrame(raf); raf = 0; if (previa) previa.remove();
     document.removeEventListener("pointermove", alMover); document.removeEventListener("pointerup", alSoltar); document.removeEventListener("pointercancel", cancelar);
     document.removeEventListener("touchmove", bloquearScroll);
     document.body.classList.remove("arrastrando"); if (fantasma) fantasma.remove();
@@ -1966,8 +1980,13 @@ function arrastrar(el, pd, op){
       m = Math.max(0, Math.min(m, 24 * 60 - op.dur));
       destino = { dia: Number(col.dataset.dia), inicio: hhmmA(m) };
       fantasma.querySelector("small").textContent = `${DIAS_C[destino.dia]} ${hhmmA(m)}–${hhmmA(m + op.dur)}`;
-    } else if (lista && op.quitable) { colAct = null; destino = "lista"; fantasma.querySelector("small").textContent = "Quitar del horario"; }
-    else { colAct = null; destino = null; fantasma.querySelector("small").textContent = ""; }
+      if (!previa) { previa = document.createElement("div"); previa.className = "rj-previa"; }
+      if (previa.parentNode !== col) col.appendChild(previa);
+      fantasma.classList.add("sobre-col");
+      previa.style.top = (m - desdeC) * px + "px"; previa.style.height = Math.max(22, op.dur * px - 2) + "px";
+      previa.innerHTML = `<b>${hhmmA(m)}–${hhmmA(m + op.dur)}</b><small>${esc(op.nombre)}</small>`;
+    } else if (lista && op.quitable) { if (previa) previa.remove(); fantasma.classList.remove("sobre-col"); colAct = null; destino = "lista"; fantasma.querySelector("small").textContent = "Quitar del horario"; }
+    else { if (previa) previa.remove(); fantasma.classList.remove("sobre-col"); colAct = null; destino = null; fantasma.querySelector("small").textContent = ""; }
   };
   // desplazar la página sola al acercarse al borde (para llegar a horas de abajo o volver a la lista)
   const autoScroll = () => {
@@ -2419,6 +2438,7 @@ function pintar(){
   v.querySelectorAll("[data-colocar]").forEach(b => b.onclick = () => { if (Date.now() - arrFin < 300) return; const [tipo, id] = b.dataset.colocar.split(":"); formHorario(hProf, null, { destino: { tipo, id } }); });
   v.querySelectorAll("[data-horario]").forEach(el => el.onclick = e => { e.stopPropagation(); if (Date.now() - arrFin < 300) return; const h = (S.rincon.horarios || []).find(x => x.id === el.dataset.horario); if (h && puedeEscribir()) formHorario(h.profesorId, h); });
   const fon = v.querySelector("#fsOn"); if (fon) fon.onclick = entrarFS;
+  const dbt = v.querySelector("#deshacerBtn"); if (dbt) dbt.onclick = deshacer;
   const foff = v.querySelector("#fsOff"); if (foff) foff.onclick = salirFS;
   conectarArrastreHorario(v);
   v.querySelectorAll(".rj-col[data-vacio]").forEach(col => col.onclick = e => {
@@ -2508,7 +2528,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30h");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30i");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2527,7 +2547,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30h");
+    D = await import("./datos.js?v=2026-11-30i");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
