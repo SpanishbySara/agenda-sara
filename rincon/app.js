@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30d";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30d";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30d";
+export const VERSION = "2026-11-30e";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30e";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30e";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -2413,7 +2413,15 @@ function pintar(){
 /* ================= arranque ================= */
 let lastHash = location.hash;
 window.addEventListener("hashchange", () => { const same = location.hash === lastHash; lastHash = location.hash; render(); if (!same) window.scrollTo(0, 0); });
-$("#menuBtn").onclick = () => document.body.classList.add("menu-open");
+// En el ordenador, ☰ oculta o muestra el menú lateral (se recuerda); en el móvil lo abre como panel.
+try { if (localStorage.getItem("rincon-menu") === "oculto") document.body.classList.add("menu-oculto"); } catch (e) {}
+$("#menuBtn").onclick = () => {
+  if (window.innerWidth > 860) {
+    const oculto = document.body.classList.toggle("menu-oculto");
+    try { localStorage.setItem("rincon-menu", oculto ? "oculto" : "visible"); } catch (e) {}
+    $("#menuBtn").setAttribute("aria-label", oculto ? "Mostrar menú" : "Ocultar menú");
+  } else document.body.classList.add("menu-open");
+};
 let finResize = null;
 window.addEventListener("resize", () => {
   document.body.classList.add("resizing");
@@ -2442,7 +2450,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30d");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30e");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2461,7 +2469,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30d");
+    D = await import("./datos.js?v=2026-11-30e");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
