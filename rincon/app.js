@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30b";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30b";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30b";
+export const VERSION = "2026-11-30c";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30c";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30c";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -1763,7 +1763,7 @@ function vPerfiles(){
 
 /* ================= horarios semanales ================= */
 const DIAS_C = ["", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-const JORNADA_DEF = [1, 2, 3, 4, 5].map(dia => ({ dia, inicio: "09:00", fin: "21:00" }));
+const JORNADA_DEF = [1, 2, 3, 4, 5].map(dia => ({ dia, inicio: "09:00", fin: "22:00" }));
 const jornadaDe = profId => { const p = profById(profId); return p && Array.isArray(p.jornada) && p.jornada.length ? p.jornada : JORNADA_DEF; };
 /** Huecos libres (≥ 30 min) de cada día: jornada menos lo ocupado. ocupados: [{dia, ini, fin}] en minutos. */
 function huecosLibres(jornada, ocupados){
@@ -1779,7 +1779,7 @@ const durTxt = m => m >= 60 ? (m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` 
 /** Rejilla semanal. bloques: [{dia, ini, fin, titulo, sub, color, attrs, aviso}] · libres: [{dia, ini, fin}] */
 function rejilla({ dias, bloques, libres, vacioClic }){
   const todos = [...bloques, ...libres];
-  const desde = Math.floor(Math.min(9 * 60, ...todos.map(b => b.ini)) / 60) * 60, hasta = Math.ceil(Math.max(20 * 60, ...todos.map(b => b.fin)) / 60) * 60;
+  const desde = Math.floor(Math.min(9 * 60, ...todos.map(b => b.ini)) / 60) * 60, hasta = Math.ceil(Math.max(22 * 60, ...todos.map(b => b.fin)) / 60) * 60;
   const PX = 0.9, alto = (hasta - desde) * PX;
   const horas = []; for (let h = desde; h <= hasta; h += 60) horas.push(h);
   return `<div class="rejilla-wrap"><div class="rejilla" style="--dias:${dias.length}">
@@ -2431,7 +2431,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30b");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30c");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2450,7 +2450,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30b");
+    D = await import("./datos.js?v=2026-11-30c");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
