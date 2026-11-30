@@ -540,3 +540,15 @@ body.arrastrando, body.arrastrando *{cursor:grabbing!important;user-select:none!
 .horario-fs .rj-previa b{font-size:1rem}
 #deshacerBtn:disabled{opacity:.45;cursor:default}
 .arr-fantasma.sobre-col{opacity:0}
+.sug-box{background:color-mix(in srgb,var(--oliva) 6%,var(--surface));border:1px solid var(--line-soft);border-radius:12px;padding:10px 12px;gap:6px}
+.sug-tit{font-size:.82rem;font-weight:600}
+.sugprof{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.sugprof li{display:flex;flex-direction:column;gap:4px;padding:6px 8px;border-radius:10px;border:1px solid transparent}
+.sugprof li.elegida{border-color:var(--oliva);background:color-mix(in srgb,var(--oliva) 10%,var(--surface))}
+.sp-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sp-cab .link{margin-left:auto}
+.sp-huecos{display:flex;flex-wrap:wrap;gap:4px}
+.sp-h{font-size:.74rem;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--oliva) 14%,var(--surface));color:var(--ink)}
+.sp-h.disp{background:color-mix(in srgb,#D4789B 22%,var(--surface));color:#9C3E63;font-weight:600}
+.franjas li{flex-wrap:nowrap}.franjas li select,.franjas li input{width:auto;min-width:0;flex:0 1 auto}.franjas li select{flex:1 1 120px;max-width:170px}
+@media (max-width:520px){.franjas li{flex-wrap:wrap}}

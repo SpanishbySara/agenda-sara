@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30j";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30j";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30j";
+export const VERSION = "2026-11-30k";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30k";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30k";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -2195,6 +2195,45 @@ function leerFranjas(root, id){
   return { franjas: out.sort((a, b) => a.dia - b.dia || mins(a.inicio) - mins(b.inicio)) };
 }
 
+
+/* ---- huecos de las profesoras para un alumno nuevo ---- */
+/** Horas ocupadas de una profesora: su horario fijo (sin los bloques «Disponible»); en mi caso, también mis clases de esta semana en la agenda. */
+function ocupadoProf(pid, sinAlumno){
+  const occ = horariosDe(pid).filter(h => !esDisponible(h) && !(sinAlumno && h.destino && h.destino.tipo === "alumno" && h.destino.id === sinAlumno)).map(h => ({ dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin) }));
+  if (pid === YO) {
+    const lunes = new Date(); lunes.setHours(0, 0, 0, 0); lunes.setDate(lunes.getDate() - ((lunes.getDay() + 6) % 7));
+    const fechas = new Map([1, 2, 3, 4, 5, 6, 7].map(dia => { const d = new Date(lunes); d.setDate(d.getDate() + dia - 1); return [dayKey(d), dia]; }));
+    for (const ev of S.agenda || []) if (ev.kind === "event" && !ev.example && fechas.has(ev.date) && ev.start && ev.end) occ.push({ dia: fechas.get(ev.date), ini: mins(ev.start), fin: mins(ev.end) });
+  }
+  return occ;
+}
+const restarTramos = (tramos, quitar) => tramos.flatMap(t => { let r = [[t.ini, t.fin]]; for (const q of quitar.filter(q => q.dia === t.dia)) r = r.flatMap(([a, b]) => q.fin <= a || q.ini >= b ? [[a, b]] : [[a, Math.min(b, q.ini)], [Math.max(a, q.fin), b]].filter(([x, y]) => y > x)); return r.map(([ini, fin]) => ({ ...t, ini, fin })); });
+/** Para unas franjas de disponibilidad: qué profesoras (yo incluida) tienen hueco y cuándo. Primero las que tienen un bloque «Disponible» que encaja. */
+function huecosProfesoras(franjas, nivel, sinAlumno){
+  if (!franjas || !franjas.length) return null;
+  const out = [];
+  for (const p of [profById(YO), ...profesoras()]) {
+    const occ = ocupadoProf(p.id, sinAlumno);
+    const disp = restarTramos(horariosDe(p.id).filter(esDisponible).map(h => ({ dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), disp: true })), occ);
+    const libres = restarTramos(huecosLibres(jornadaDe(p.id), occ), disp);
+    const encajes = [];
+    for (const t of [...disp, ...libres]) for (const f of franjas.filter(f => f.dia === t.dia)) {
+      const ini = Math.max(t.ini, mins(f.inicio)), fin = Math.min(t.fin, mins(f.fin));
+      if (fin - ini >= 60) encajes.push({ dia: t.dia, ini, fin, disp: !!t.disp });
+    }
+    if (!encajes.length) continue;
+    encajes.sort((a, b) => b.disp - a.disp || a.dia - b.dia || a.ini - b.ini);
+    const nivelOk = !nivel || !(p.niveles || []).length || p.niveles.includes(nivel);
+    out.push({ p, encajes, nivelOk, conDisp: encajes.some(e => e.disp), minutos: encajes.reduce((t, e) => t + e.fin - e.ini, 0) });
+  }
+  return out.sort((a, b) => b.nivelOk - a.nivelOk || b.conDisp - a.conDisp || b.minutos - a.minutos);
+}
+function htmlHuecosProf(lista, conBoton){
+  if (lista === null) return `<p class="muted" style="font-size:.82rem;margin:0">Añade su disponibilidad para ver qué profesora tiene hueco.</p>`;
+  if (!lista.length) return `<p class="muted" style="font-size:.82rem;margin:0">Ninguna profesora tiene una hora libre dentro de su disponibilidad (según los horarios y horarios de trabajo).</p>`;
+  return `<ul class="sugprof">${lista.map(x => `<li><div class="sp-cab">${etiquetaProf(x.p.id)}${x.nivelOk ? "" : `<small class="muted">· no tiene ese nivel</small>`}${conBoton && puedeEscribir() ? `<button type="button" class="link" data-asigprof="${x.p.id}">Asignar</button>` : ""}</div>
+    <div class="sp-huecos">${x.encajes.slice(0, 6).map(e => `<span class="sp-h${e.disp ? " disp" : ""}">${DIAS_C[e.dia]} ${hhmmA(e.ini)}–${hhmmA(e.fin)}${e.disp ? " · disponible" : ""}</span>`).join("")}${x.encajes.length > 6 ? `<span class="muted">+${x.encajes.length - 6}</span>` : ""}</div></li>`).join("")}</ul>`;
+}
 /** Alta o edición de un alumno de la academia desde Jefa de estudios. */
 function formAlumnoCoord(alumno, preset = {}){
   const nuevo = !alumno, a = alumno || { nombre: "", apellidos: "", edad: null, nacionalidad: "", lenguaMaterna: "", nivelInicial: "", nivelObjetivo: "", modalidadPreferida: "individual", estado: "pendiente", modoPago: "pack" };
@@ -2209,16 +2248,23 @@ function formAlumnoCoord(alumno, preset = {}){
       <label class="check full" id="c_solo_box"><input type="checkbox" id="c_solo"${a.soloIndividual ? " checked" : ""}> Solo clases individuales: no quiere pareja ni grupo (no aparecerá en el matching)</label>
       <p class="muted full" style="font-size:.82rem;margin:0">La modalidad (individual, pareja o grupo) se calcula sola según «Parejas y grupos».</p>
       <label class="field">Estado<select id="c_estado">${Object.entries(ESTADOS_ALUMNO).map(([k, l]) => `<option value="${k}"${k === a.estado ? " selected" : ""}>${l}</option>`).join("")}</select></label>
-      <label class="field">Profesora<select id="c_prof"><option value="">Sin asignar</option>${profesoras().map(p => `<option value="${p.id}"${act && act.profesorId === p.id ? " selected" : ""}>${esc(p.esYo ? "Sara (yo)" : p.nombre)}</option>`).join("")}</select></label>
+      <label class="field">Profesora<select id="c_prof"><option value="">Sin asignar</option><option value="${YO}"${act && act.profesorId === YO ? " selected" : ""}>Sara (yo)</option>${profesoras().map(p => `<option value="${p.id}"${act && act.profesorId === p.id ? " selected" : ""}>${esc(p.esYo ? "Sara (yo)" : p.nombre)}</option>`).join("")}</select></label>
       <fieldset class="field full"><legend>Disponibilidad <span class="muted">· la del formulario de entrada, en hora de España</span></legend>${editorFranjas("c_disp", disp && disp.franjas)}
         <label class="field" style="margin-top:8px">Notas de disponibilidad<input id="c_dnotas" value="${esc((disp && disp.notas) || "")}" maxlength="200" placeholder="Ej.: flexible · mejor por la tarde · vive en Japón (+8 h)"></label></fieldset>
+      <div class="field full sug-box"><span class="sug-tit">Profesoras con hueco en su disponibilidad</span><div id="c_sug"></div></div>
       <label class="field full">Observaciones de coordinación<textarea id="c_obs" rows="2" maxlength="1000">${esc(a.observacionesCoord || "")}</textarea></label>
       <p class="err full" id="f_err" hidden></p>
       <div class="mfoot full"><button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary">Guardar</button></div>
     </form>`);
   conectarFranjas(m);
   const prof = m.querySelector("#c_prof"), est = m.querySelector("#c_estado");
+  const pintarSug = () => { const fr = leerFranjas(m, "c_disp"); const box = m.querySelector("#c_sug");
+    box.innerHTML = fr.error ? `<p class="muted" style="font-size:.82rem;margin:0">${esc(fr.error)}</p>` : htmlHuecosProf(huecosProfesoras(fr.franjas, m.querySelector("#c_ini").value || (alumno && nivelActual(alumno)) || "", alumno && alumno.id), true);
+    box.querySelectorAll("[data-asigprof]").forEach(b => b.onclick = () => { prof.value = b.dataset.asigprof; prof.onchange(); box.querySelectorAll("li").forEach(li => li.classList.toggle("elegida", li.contains(b))); }); };
+  m.querySelector("#fac").addEventListener("input", pintarSug); m.querySelector("#fac").addEventListener("change", pintarSug);
+  m.querySelector("#fac").addEventListener("click", e => { if (e.target.closest("[data-addf],[data-quitarf]")) setTimeout(pintarSug, 0); });
   prof.onchange = () => { if (prof.value && est.value === "pendiente") est.value = "activo"; if (!prof.value && est.value === "activo") est.value = "pendiente"; };
+  pintarSug();
   m.querySelector("#fac").onsubmit = ev => {
     ev.preventDefault();
     const err = m.querySelector("#f_err"), fail = t => { err.textContent = t; err.hidden = false; };
@@ -2234,7 +2280,7 @@ function formAlumnoCoord(alumno, preset = {}){
       ...cambiosAsignar(al, prof.value || null, null, null)];
     const dnotas = m.querySelector("#c_dnotas").value.trim();
     if (fr.franjas.length || dnotas || disponibilidadDe(id)) cambios.push({ coleccion: "disponibilidad", id, nuevo: !disponibilidadDe(id), datos: { personaTipo: "alumno", zonaHoraria: "Europe/Madrid", franjas: fr.franjas, notas: dnotas } });
-    guardar(cambios, nuevo ? "Nuevo alumno (coordinación)" : "Coordinación del alumno", nuevo ? `${datos.nombre} añadido al alumnado.` : "Datos de coordinación guardados.");
+    guardar(cambios, nuevo ? "Nuevo alumno (coordinación)" : "Coordinación del alumno", prof.value === YO ? `${datos.nombre || nombreCompleto(a)} pasa a Mis alumnos.` : nuevo ? `${datos.nombre} añadido al alumnado.` : "Datos de coordinación guardados.");
   };
 }
 
@@ -2249,6 +2295,7 @@ function tabCoordinacion(a){
       <div class="full"><dt>Disponibilidad</dt><dd>${esc(textoFranjas(disp) || "Sin indicar")}${disp && disp.notas ? `<br><span class="muted">${esc(disp.notas)}</span>` : ""}</dd></div>
     </dl>
     ${a.observacionesCoord ? `<p class="note">${esc(a.observacionesCoord)}</p>` : ""}
+    ${!act ? `<section class="section"><header><h3>Profesoras con hueco</h3></header>${htmlHuecosProf(huecosProfesoras(disp && disp.franjas, nivelActual(a), a.id), false)}<p class="muted" style="font-size:.78rem;margin:6px 0 0">Para asignarla, pulsa «Editar coordinación».</p></section>` : ""}
     ${puedeEscribir() ? `<button class="btn sm" type="button" id="editCoord" style="align-self:flex-start">Editar coordinación</button>` : ""}
     ${(() => { const inc = (S.rincon.incidencias || []).filter(i => i.alumnoId === a.id); return `<section class="section"><header><h3>Incidencias</h3>${puedeEscribir() ? `<button class="link" type="button" id="incAlumno">+ Nueva</button>` : ""}</header>
       ${inc.length ? `<ul class="hist">${inc.map(i => `<li><span class="num">${fechaCorta(i.fecha)}</span><span>${esc(i.descripcion.slice(0, 70))}</span><span class="pill ${ESTADOS_INC[i.estado]?.[1] || "mute"}">${ESTADOS_INC[i.estado]?.[0] || ""}</span></li>`).join("")}</ul>` : `<p class="empty">Sin incidencias.</p>`}</section>`; })()}
@@ -2543,7 +2590,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30j");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30k");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2562,7 +2609,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30j");
+    D = await import("./datos.js?v=2026-11-30k");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
