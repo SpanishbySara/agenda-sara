@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-29i";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-29i";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-29i";
+export const VERSION = "2026-11-30a";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30a";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30a";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -108,11 +108,11 @@ function nav(){
     { title: "General", items: [["inicio", "Dashboard", "home"], ["calendario", "Calendario", "cal"]] },
     { title: "Mi espacio de profe", space: "profe", items: [
       ["profe-resumen", "Resumen docente", "sun"], ["profe-alumnos", "Mis alumnos", "users"], ["profe-perfiles", "Perfiles", "card"], ["profe-vincular", "Nombres sin vincular", "link", m.sinVincular.filter(x => pasaFiltroPriv(x.academiaId)).length],
-      ["profe-packs", "Packs y renovaciones", "layers"], ["profe-historial", "Historial de clases", "hist"],
+      ["profe-packs", "Packs y renovaciones", "layers"], ["profe-historial", "Historial de clases", "hist"], ["profe-horario", "Mi horario", "clock"],
       ["profe-actividad", "Mi actividad docente", "chart"], ["profe-factura", "Factura del mes", "receipt"]] },
     { title: "Jefa de estudios", space: "coord", items: [
       ["coord-resumen", "Resumen de coordinación", "sun"], ["coord-alumnado", "Alumnado", "users"], ["coord-matching", "Matching y agrupaciones", "compass"],
-      ["coord-grupos", "Parejas y grupos", "users"], ["coord-profesorado", "Profesorado", "brief"], ["coord-incidencias", "Incidencias", "flag"], ["coord-informes", "Informes", "file"]] },
+      ["coord-grupos", "Parejas y grupos", "users"], ["coord-horarios", "Horarios", "clock"], ["coord-profesorado", "Profesorado", "brief"], ["coord-incidencias", "Incidencias", "flag"], ["coord-informes", "Informes", "file"]] },
     { title: "Configuración", items: [
       ["conf-academias", "Academias", "school"], ["conf-tipos", "Tipos de clase", "tag"], ["conf-niveles", "Niveles", "steps"],
       ["conf-modalidades", "Modalidades", "grid"], ["conf-estados", "Estados", "toggle"], ["conf-preferencias", "Preferencias", "sliders"]] }
@@ -1015,7 +1015,6 @@ function csvAlumnado(){
 }
 
 const PEND = {
-  "coord-horarios": ["Jefa de estudios", "Horarios y asignaciones", "Horarios, huecos libres e incompatibilidades."],
   "coord-seguimiento": ["Jefa de estudios", "Seguimiento académico", "Evolución del alumnado y quién necesita seguimiento."],
   "conf-niveles": ["Configuración", "Niveles", "A1, A2 y B1."],
   "conf-modalidades": ["Configuración", "Modalidades", "Individual, pareja (en la agenda, «Workshop») y grupo."],
@@ -1762,6 +1761,156 @@ function vPerfiles(){
     : `<p class="empty">${fPerf ? "Ningún alumno coincide." : "Todavía no hay fichas de alumnos."}</p>`}`;
 }
 
+/* ================= horarios semanales ================= */
+const DIAS_C = ["", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+const JORNADA_DEF = [1, 2, 3, 4, 5].map(dia => ({ dia, inicio: "09:00", fin: "21:00" }));
+const jornadaDe = profId => { const p = profById(profId); return p && Array.isArray(p.jornada) && p.jornada.length ? p.jornada : JORNADA_DEF; };
+/** Huecos libres (≥ 30 min) de cada día: jornada menos lo ocupado. ocupados: [{dia, ini, fin}] en minutos. */
+function huecosLibres(jornada, ocupados){
+  const out = [];
+  for (const j of jornada) {
+    let tramos = [[mins(j.inicio), mins(j.fin)]];
+    for (const o of ocupados.filter(o => o.dia === j.dia)) tramos = tramos.flatMap(([a, b]) => o.fin <= a || o.ini >= b ? [[a, b]] : [[a, Math.min(b, o.ini)], [Math.max(a, o.fin), b]].filter(([x, y]) => y - x > 0));
+    for (const [a, b] of tramos) if (b - a >= 30) out.push({ dia: j.dia, ini: a, fin: b });
+  }
+  return out;
+}
+const durTxt = m => m >= 60 ? (m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`) : `${m} min`;
+/** Rejilla semanal. bloques: [{dia, ini, fin, titulo, sub, color, attrs, aviso}] · libres: [{dia, ini, fin}] */
+function rejilla({ dias, bloques, libres, vacioClic }){
+  const todos = [...bloques, ...libres];
+  const desde = Math.floor(Math.min(9 * 60, ...todos.map(b => b.ini)) / 60) * 60, hasta = Math.ceil(Math.max(20 * 60, ...todos.map(b => b.fin)) / 60) * 60;
+  const PX = 0.9, alto = (hasta - desde) * PX;
+  const horas = []; for (let h = desde; h <= hasta; h += 60) horas.push(h);
+  return `<div class="rejilla-wrap"><div class="rejilla" style="--dias:${dias.length}">
+    <div class="rj-esquina"></div>${dias.map(d => `<div class="rj-dia">${d.etiqueta}</div>`).join("")}
+    <div class="rj-horas" style="height:${alto}px">${horas.map(h => `<span style="top:${(h - desde) * PX}px">${hhmmA(h)}</span>`).join("")}</div>
+    ${dias.map(d => `<div class="rj-col" style="height:${alto}px" data-dia="${d.dia}" data-desde="${desde}" data-px="${PX}"${vacioClic ? ' data-vacio="1"' : ""}>
+      ${horas.slice(1, -1).map(h => `<i class="rj-linea" style="top:${(h - desde) * PX}px"></i>`).join("")}
+      ${libres.filter(l => l.dia === d.dia).map(l => `<div class="rj-libre" style="top:${(l.ini - desde) * PX}px;height:${(l.fin - l.ini) * PX}px" title="Libre ${hhmmA(l.ini)}–${hhmmA(l.fin)}"><span>Libre · ${durTxt(l.fin - l.ini)}</span></div>`).join("")}
+      ${bloques.filter(b => b.dia === d.dia).map(b => `<div class="rj-bloque${b.aviso ? " aviso" : ""}" style="top:${(b.ini - desde) * PX}px;height:${Math.max(22, (b.fin - b.ini) * PX - 2)}px;--c:${b.color}" ${b.attrs || ""} title="${esc(hhmmA(b.ini) + "–" + hhmmA(b.fin) + " · " + b.titulo + (b.aviso ? " · " + b.aviso : ""))}"><b>${esc(b.titulo)}</b><small>${hhmmA(b.ini)}–${hhmmA(b.fin)}${b.sub ? " · " + esc(b.sub) : ""}</small>${b.aviso ? `<small class="rj-aviso">! ${esc(b.aviso)}</small>` : ""}</div>`).join("")}
+    </div>`).join("")}
+  </div></div>`;
+}
+const hhmmA = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+
+/* ---- horario de una profesora (Jefa de estudios) ---- */
+const horariosDe = profId => (S.rincon.horarios || []).filter(h => h.profesorId === profId);
+/** Lo que se puede colocar en el horario de una profesora: sus parejas y grupos, y sus alumnos que no están en ninguno. */
+function destinosDe(profId){
+  const al = alumnadoIrene().filter(a => a.estado !== "finalizado"), out = [];
+  for (const g of gruposVivos().filter(g => g.profesorId === profId)) out.push({ tipo: "grupo", id: g.id, nombre: g.nombre, sub: tipoGrupo(g), alumnos: (g.miembros || []).filter(m => !m.hasta || m.hasta > hoyK()).map(m => m.alumnoId) });
+  for (const a of al) { const act = asignacionActual(a.id); if (act && act.profesorId === profId && !companeros(a.id)) out.push({ tipo: "alumno", id: a.id, nombre: nombreCompleto(a), sub: "Individual", alumnos: [a.id] }); }
+  return out.sort((x, y) => x.nombre.localeCompare(y.nombre, "es"));
+}
+const destinoDe = (profId, d) => destinosDe(profId).find(x => x.tipo === d.tipo && x.id === d.id) || null;
+/** Avisos de una clase colocada: se solapa con otra o cae fuera de la disponibilidad de algún alumno. */
+function avisoHorario(h, todas, dest){
+  const i = mins(h.inicio), f = mins(h.fin);
+  if (todas.some(o => o.id !== h.id && o.dia === h.dia && mins(o.inicio) < f && i < mins(o.fin))) return "se solapa con otra clase";
+  if (dest) for (const id of dest.alumnos) {
+    const d = disponibilidadDe(id);
+    if (d && (d.franjas || []).length && !d.franjas.some(fr => fr.dia === h.dia && mins(fr.inicio) <= i && f <= mins(fr.fin)))
+      return `fuera de la disponibilidad de ${(alumnadoIrene().find(a => a.id === id) || { nombre: "?" }).nombre}`;
+  }
+  return "";
+}
+let hProf = "";
+function vHorarioCoord(){
+  const profs = profesoras();
+  if (!profs.length) return `${aviso()}${headCoord("Horarios", "El horario semanal de cada profesora.")}<p class="empty">Añade primero a las profesoras en «Profesorado».</p>`;
+  if (!profs.some(p => p.id === hProf)) hProf = profs[0].id;
+  const hs = horariosDe(hProf), dests = destinosDe(hProf), jornada = jornadaDe(hProf);
+  const bloques = hs.map(h => { const d = destinoDe(hProf, h.destino);
+    return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: d ? d.nombre : "(ya no está con esta profesora)", sub: d ? d.sub : "", color: colorProf(hProf), attrs: `data-horario="${esc(h.id)}"`, aviso: d ? avisoHorario(h, hs, d) : "revisa esta clase" }; });
+  const libres = huecosLibres(jornada, bloques);
+  const sinHora = dests.filter(d => !hs.some(h => h.destino && h.destino.tipo === d.tipo && h.destino.id === d.id));
+  const dias = [1, 2, 3, 4, 5, 6, 7].filter(dia => dia <= 5 || hs.some(h => h.dia === dia) || jornada.some(j => j.dia === dia)).map(dia => ({ dia, etiqueta: DIAS_C[dia] }));
+  const libreTotal = libres.reduce((t, l) => t + l.fin - l.ini, 0), ocupado = bloques.reduce((t, b) => t + b.fin - b.ini, 0);
+  return `${aviso()}
+  ${headCoord("Horarios", "Coloca a los alumnos, parejas y grupos de cada profesora y mira sus horas libres. Pulsa un hueco para colocar una clase o una clase para moverla. Horas de España.",
+    puedeEscribir() ? `<div class="headside"><button class="btn" type="button" id="jornadaBtn">Horario de trabajo</button><button class="btn primary oliva" type="button" id="colocar">+ Colocar clase</button></div>` : "")}
+  <div class="tools"><div class="seg profes" role="group" aria-label="Profesora">${profs.map(p => `<button type="button" data-hprof="${p.id}" aria-pressed="${hProf === p.id}" style="--pc:${colorProf(p.id)}"><i></i>${esc(p.nombre)}</button>`).join("")}</div>
+    <span class="muted" style="font-size:.85rem">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres a la semana</span></div>
+  <div class="horario-cols">
+    ${rejilla({ dias, bloques, libres, vacioClic: puedeEscribir() })}
+    <aside class="sinhora"><h3>Sin hora asignada <span class="muted">(${sinHora.length})</span></h3>
+      ${sinHora.length ? `<ul>${sinHora.map(d => `<li><button class="link" type="button" data-colocar="${d.tipo}:${d.id}">${esc(d.nombre)}</button><small>${esc(d.sub)}${(() => { const t = d.alumnos.map(id => textoFranjas(disponibilidadDe(id))).filter(Boolean)[0]; return t ? " · " + esc(t) : ""; })()}</small></li>`).join("")}</ul>` : `<p class="empty">Todo colocado.</p>`}
+    </aside>
+  </div>`;
+}
+function formHorario(profId, h, preset = {}){
+  const nuevo = !h, dests = destinosDe(profId);
+  const v = h || { dia: preset.dia || 1, inicio: preset.inicio || "17:00", fin: "", destino: preset.destino || (dests[0] ? { tipo: dests[0].tipo, id: dests[0].id } : null), nota: "" };
+  const dur = h ? mins(h.fin) - mins(h.inicio) : 60;
+  const sel = v.destino ? v.destino.tipo + ":" + v.destino.id : "";
+  const m = modal(`<h2>${nuevo ? "Colocar clase" : "Clase del horario"} · ${esc(nombreProf(profId))}</h2>
+    <form id="fh2" class="fgrid" novalidate>
+      <label class="field full">Alumno, pareja o grupo<select id="h_dest">${dests.map(d => `<option value="${d.tipo}:${d.id}"${d.tipo + ":" + d.id === sel ? " selected" : ""}>${esc(d.nombre)} · ${esc(d.sub)}</option>`).join("")}</select></label>
+      <p class="muted full" id="h_disp" style="font-size:.84rem;margin:0"></p>
+      <label class="field">Día<select id="h_dia">${[1, 2, 3, 4, 5, 6, 7].map(d => `<option value="${d}"${d === v.dia ? " selected" : ""}>${DIAS[d]}</option>`).join("")}</select></label>
+      <label class="field">Empieza <span class="muted">(hora de España)</span><input id="h_ini" type="time" step="900" value="${esc(v.inicio)}"></label>
+      <label class="field">Duración<select id="h_dur">${[30, 45, 60, 75, 90, 120].map(x => `<option value="${x}"${x === dur ? " selected" : ""}>${durTxt(x)}</option>`).join("")}</select></label>
+      <label class="field">Nota (opcional)<input id="h_nota" value="${esc(v.nota || "")}" maxlength="120" placeholder="Ej.: cada dos semanas"></label>
+      <p class="err full" id="f_err" hidden></p>
+      <div class="mfoot full">${nuevo ? "" : `<span class="mfoot-izq"><button type="button" class="link danger-l" id="h_borrar">Quitar del horario</button></span>`}<button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary oliva">Guardar</button></div>
+    </form>`);
+  const dsel = m.querySelector("#h_dest"), info = m.querySelector("#h_disp");
+  const pinta = () => { const d = dests.find(x => x.tipo + ":" + x.id === dsel.value); const t = d ? d.alumnos.map(id => { const a = alumnadoIrene().find(x => x.id === id), f = textoFranjas(disponibilidadDe(id)); return f ? `${a ? a.nombre : "?"}: ${f}` : ""; }).filter(Boolean) : []; info.textContent = t.length ? "Disponibilidad · " + t.join(" · ") : ""; };
+  dsel.onchange = pinta; pinta();
+  const bo = m.querySelector("#h_borrar"); if (bo) bo.onclick = () => guardar([{ coleccion: "horarios", id: h.id, datos: null }], "Quitar del horario", "Clase quitada del horario.");
+  m.querySelector("#fh2").onsubmit = e => {
+    e.preventDefault();
+    const err = m.querySelector("#f_err"), fail = t => { err.textContent = t; err.hidden = false; };
+    if (!dsel.value) return fail("Esta profesora todavía no tiene alumnos asignados.");
+    const ini = m.querySelector("#h_ini").value; if (!ini) return fail("Indica la hora de inicio.");
+    const fin = mins(ini) + Number(m.querySelector("#h_dur").value); if (fin > 24 * 60) return fail("La clase no puede pasar de medianoche.");
+    const [tipo, id] = dsel.value.split(":");
+    const datos = { ...(h ? sinId(h) : { creadoEn: Date.now() }), profesorId: profId, dia: Number(m.querySelector("#h_dia").value), inicio: ini, fin: hhmmA(fin), destino: { tipo, id }, nota: m.querySelector("#h_nota").value.trim() };
+    guardar([{ coleccion: "horarios", id: h ? h.id : D.nuevoId("horarios", "ho"), nuevo, datos }], "Horario", nuevo ? "Clase colocada en el horario." : "Horario guardado.");
+  };
+}
+function formJornada(profId){
+  const p = profById(profId);
+  const m = modal(`<h2>Horario de trabajo · ${esc(p.esYo ? "Sara (yo)" : p.nombre)}</h2>
+    <p class="muted">Las horas en las que puede dar clase. Lo que quede libre dentro de este horario se marca en verde.</p>
+    <form id="fj" class="fgrid" novalidate><fieldset class="field full"><legend>Hora de España</legend>${editorFranjas("j_fr", jornadaDe(profId))}</fieldset>
+      <p class="err full" id="f_err" hidden></p>
+      <div class="mfoot full"><button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary">Guardar</button></div></form>`);
+  conectarFranjas(m);
+  m.querySelector("#fj").onsubmit = e => {
+    e.preventDefault();
+    const fr = leerFranjas(m, "j_fr"); if (fr.error) { const er = m.querySelector("#f_err"); er.textContent = fr.error; er.hidden = false; return; }
+    const base = baseInicial(), doc = (S.rincon.profesores || []).find(x => x.id === profId), ini = base.find(c => c.coleccion === "profesores" && c.id === profId);
+    guardar([...base.filter(c => !(c.coleccion === "profesores" && c.id === profId)), { coleccion: "profesores", id: profId, nuevo: !doc, datos: { ...(doc ? sinId(doc) : ini ? ini.datos : { nombre: p.nombre, esYo: !!p.esYo, activo: true }), jornada: fr.franjas } }], "Horario de trabajo", "Horario de trabajo guardado.");
+  };
+}
+
+/* ---- mi horario (desde la agenda) ---- */
+let semanaMH = 0;
+function vMiHorario(){
+  const lunes = new Date(); lunes.setHours(0, 0, 0, 0); lunes.setDate(lunes.getDate() - ((lunes.getDay() + 6) % 7) + semanaMH * 7);
+  const dias = [1, 2, 3, 4, 5, 6, 7].map(dia => { const d = new Date(lunes); d.setDate(d.getDate() + dia - 1); return { dia, fecha: dayKey(d), etiqueta: `${DIAS_C[dia]} ${d.getDate()}` }; });
+  const fechas = new Map(dias.map(d => [d.fecha, d.dia])), tipos = tiposAgenda(), ac = academias();
+  const evs = (S.agenda || []).filter(i => i.kind === "event" && !i.example && fechas.has(i.date) && i.start && i.end);
+  const bloques = evs.map(ev => {
+    const a = ac.find(x => (x.tiposAgenda || []).includes(ev.type)), tipo = tipos.find(t => t.id === ev.type);
+    const oculto = modoPrivado && (!a || a.id !== "spanish-with-irene");
+    return { dia: fechas.get(ev.date), ini: mins(ev.start), fin: mins(ev.end), titulo: oculto ? "Ocupado" : ev.title, sub: oculto ? "" : a ? a.corto : (tipo ? tipo.label : ""),
+      color: oculto ? "#8a8079" : a ? (a.id === "spanish-with-irene" ? "var(--burdeos)" : "var(--oliva)") : (/^#[0-9a-f]{6}$/i.test(tipo && tipo.color || "") ? tipo.color : "#8a8079"), aviso: "" };
+  });
+  const jornada = jornadaDe(YO), libres = huecosLibres(jornada, bloques);
+  const usados = dias.filter(d => d.dia <= 5 || bloques.some(b => b.dia === d.dia) || jornada.some(j => j.dia === d.dia));
+  const libreTotal = libres.reduce((t, l) => t + l.fin - l.ini, 0), ocupado = bloques.reduce((t, b) => t + b.fin - b.ini, 0);
+  const fin = new Date(lunes); fin.setDate(fin.getDate() + 6);
+  return `${aviso()}
+  ${head("Mi espacio de profe", "Mi horario", "Tu semana tal y como está en tu agenda, con tus horas libres en verde dentro de tu horario de trabajo. Horas de España.", puedeEscribir() ? `<button class="btn" type="button" id="jornadaYo">Mi horario de trabajo</button>` : "", "var(--burdeos)")}
+  <div class="tools"><div class="monthnav"><button class="iconbtn" type="button" data-sem="-1" aria-label="Semana anterior">${ic("left")}</button><b>${lunes.getDate()} ${MN[lunes.getMonth()].slice(0, 3)} – ${fin.getDate()} ${MN[fin.getMonth()].slice(0, 3)}</b><button class="iconbtn" type="button" data-sem="1" aria-label="Semana siguiente">${ic("right")}</button></div>
+    ${semanaMH ? `<button class="link" type="button" data-sem="0">Esta semana</button>` : ""}
+    <span class="muted" style="font-size:.85rem">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres</span></div>
+  ${rejilla({ dias: usados, bloques, libres, vacioClic: false })}`;
+}
+
 /* ================= ausencias (vacaciones, no puede dar clase…) ================= */
 const TIPOS_AUS = { vacaciones: "Vacaciones", nopuede: "No puede dar clase", enfermedad: "Enfermedad", otro: "Otro motivo" };
 const finAus = x => x.hasta || x.desde;
@@ -2056,7 +2205,7 @@ function pintarFicha(forzar = false){
 
 /* ================= router y pantallas ================= */
 const VISTAS = { inicio: vInicio, calendario: vCalendario, "profe-resumen": vProfeResumen, "profe-alumnos": vProfeAlumnos, "profe-vincular": vVincular,
-  "profe-historial": vHistorial, "conf-tipos": vTipos, "conf-academias": vAcademias, "profe-packs": vPacks, "conf-preferencias": vPreferencias, "profe-factura": vFactura, "profe-seguimiento": vSeguimiento, "profe-actividad": vActividad, "profe-perfiles": vPerfiles, "coord-resumen": vCoordResumen, "coord-alumnado": vAlumnado, "coord-profesorado": vProfesorado, "coord-matching": vMatching, "coord-grupos": vGrupos, "coord-incidencias": vIncidencias, "coord-informes": vInformes };
+  "profe-historial": vHistorial, "conf-tipos": vTipos, "conf-academias": vAcademias, "profe-packs": vPacks, "conf-preferencias": vPreferencias, "profe-factura": vFactura, "profe-seguimiento": vSeguimiento, "profe-actividad": vActividad, "profe-perfiles": vPerfiles, "coord-resumen": vCoordResumen, "coord-alumnado": vAlumnado, "coord-profesorado": vProfesorado, "coord-matching": vMatching, "coord-grupos": vGrupos, "coord-incidencias": vIncidencias, "coord-informes": vInformes, "coord-horarios": vHorarioCoord, "profe-horario": vMiHorario };
 
 /** Agrupa los datos que llegan de golpe (por ejemplo al volver a la ventana) en un solo redibujado. */
 let renderPendiente = false;
@@ -2122,6 +2271,18 @@ function pintar(){
   v.querySelectorAll("[data-mrechazar]").forEach(b => b.onclick = () => decidirPropuesta(prop(b.dataset.mrechazar), "rechazada", "Propuesta rechazada: no se volverá a proponer."));
   v.querySelectorAll("[data-mcambiar]").forEach(b => b.onclick = () => formCambiar(prop(b.dataset.mcambiar)));
   v.querySelectorAll("[data-gconfirmar]").forEach(b => b.onclick = () => accionGrupo(b.dataset.gconfirmar, "confirmar"));
+  v.querySelectorAll("[data-hprof]").forEach(b => b.onclick = () => { hProf = b.dataset.hprof; render(); });
+  v.querySelectorAll("[data-sem]").forEach(b => b.onclick = () => { semanaMH = b.dataset.sem === "0" ? 0 : semanaMH + Number(b.dataset.sem); render(); });
+  const co = v.querySelector("#colocar"); if (co) co.onclick = () => formHorario(hProf, null);
+  const jb = v.querySelector("#jornadaBtn"); if (jb) jb.onclick = () => formJornada(hProf);
+  const jy = v.querySelector("#jornadaYo"); if (jy) jy.onclick = () => formJornada(YO);
+  v.querySelectorAll("[data-colocar]").forEach(b => b.onclick = () => { const [tipo, id] = b.dataset.colocar.split(":"); formHorario(hProf, null, { destino: { tipo, id } }); });
+  v.querySelectorAll("[data-horario]").forEach(el => el.onclick = e => { e.stopPropagation(); const h = (S.rincon.horarios || []).find(x => x.id === el.dataset.horario); if (h && puedeEscribir()) formHorario(h.profesorId, h); });
+  v.querySelectorAll(".rj-col[data-vacio]").forEach(col => col.onclick = e => {
+    if (e.target.closest(".rj-bloque")) return;
+    const r = col.getBoundingClientRect(), m0 = Number(col.dataset.desde) + Math.round((e.clientY - r.top) / Number(col.dataset.px) / 30) * 30;
+    formHorario(hProf, null, { dia: Number(col.dataset.dia), inicio: hhmmA(Math.max(0, Math.min(m0, 23 * 60))) });
+  });
   v.querySelectorAll("[data-geditar]").forEach(b => b.onclick = () => formEditarGrupo(b.dataset.geditar));
   v.querySelectorAll("[data-gdisolver]").forEach(b => b.onclick = () => accionGrupo(b.dataset.gdisolver, "disolver"));
   v.querySelectorAll("[data-perfil]").forEach(el => { el.onclick = e => { if (e.target.closest("a")) return; abrirFicha(el.dataset.perfil, "perfil"); }; el.onkeydown = e => { if (e.key === "Enter") abrirFicha(el.dataset.perfil, "perfil"); }; });
@@ -2196,7 +2357,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-29i");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30a");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2211,11 +2372,11 @@ async function arrancar(){
         invalidar(); render();
       }
     };
-    for (const c of ["config", "academias", "tarifas", "profesores", "alumnos", "alias", "grupos", "asignaciones", "packs", "ajustesPack", "registrosClase", "ausencias"]) S.rincon[c] = [];
+    for (const c of ["config", "academias", "tarifas", "profesores", "alumnos", "alias", "grupos", "asignaciones", "packs", "ajustesPack", "registrosClase", "ausencias", "horarios"]) S.rincon[c] = [];
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-29i");
+    D = await import("./datos.js?v=2026-11-30a");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
