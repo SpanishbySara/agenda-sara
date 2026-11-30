@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30l";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30l";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30l";
+export const VERSION = "2026-11-30m";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30m";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30m";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -1854,12 +1854,19 @@ function avisoHorario(h, todas, dest){
   if (esDisponible(h)) return "";
   const i = mins(h.inicio), f = mins(h.fin);
   if (todas.some(o => o.id !== h.id && !esDisponible(o) && o.dia === h.dia && mins(o.inicio) < f && i < mins(o.fin))) return "se solapa con otra clase";
-  if (dest) for (const id of dest.alumnos) {
-    const d = disponibilidadDe(id);
-    if (d && (d.franjas || []).length && !d.franjas.some(fr => fr.dia === h.dia && mins(fr.inicio) <= i && f <= mins(fr.fin)))
-      return `fuera de la disponibilidad de ${((S.rincon.alumnos || []).find(a => a.id === id) || { nombre: "?" }).nombre}`;
-  }
+  if (dest && !h.dispOk) { const fuera = fueraDisp(dest, h.dia, i, f); if (fuera.length) return `fuera de la disponibilidad de ${nombresY(fuera)}`; }
   return "";
+}
+/** Nombres de los alumnos de un destino que no han marcado disponibilidad a esa hora (los que no tienen disponibilidad no cuentan). */
+function fueraDisp(dest, dia, i, f){
+  if (!dest) return [];
+  return dest.alumnos.filter(id => { const d = disponibilidadDe(id); return d && (d.franjas || []).length && !d.franjas.some(fr => fr.dia === dia && mins(fr.inicio) <= i && f <= mins(fr.fin)); })
+    .map(id => ((S.rincon.alumnos || []).find(a => a.id === id) || { nombre: "?" }).nombre);
+}
+/** Al soltar fuera de su disponibilidad: pregunta si lo ha confirmado. Devuelve null si se cancela, o el valor de dispOk. */
+function confirmarFuera(dest, dia, i, f){
+  const fuera = fueraDisp(dest, dia, i, f); if (!fuera.length) return false;
+  return confirm(`${nombresY(fuera)} no ${fuera.length > 1 ? "han" : "ha"} marcado disponibilidad el ${DIAS[dia].toLowerCase()} de ${hhmmA(i)} a ${hhmmA(f)}.\n\n¿Lo ${fuera.length > 1 ? "colocas" : "colocas"} igualmente porque ya lo habéis hablado y sí puede?`) ? true : null;
 }
 let hProf = "";
 function vHorarioCoord(propio){
@@ -1909,6 +1916,7 @@ function formHorario(profId, h, preset = {}){
         <label class="check"><input type="radio" name="h_tipo" value="disponible"${disp0 ? " checked" : ""}> <span class="punto-rosa"></span>Disponible (hueco para un alumno)</label></div></fieldset>
       <label class="field full" id="h_dest_box">Alumno, pareja o grupo<select id="h_dest">${dests.map(d => `<option value="${d.tipo}:${d.id}"${d.tipo + ":" + d.id === sel ? " selected" : ""}>${esc(d.nombre)} · ${esc(d.sub)}</option>`).join("")}</select></label>
       <p class="muted full" id="h_disp" style="font-size:.84rem;margin:0"></p>
+      <div class="full fuera-box" id="h_fuera" hidden><p id="h_fuera_t"></p><label class="check"><input type="checkbox" id="h_ok"${h && h.dispOk ? " checked" : ""}> Sí puede a esta hora: lo ha confirmado (quitar el aviso)</label></div>
       <label class="field">Día<select id="h_dia">${[1, 2, 3, 4, 5, 6, 7].map(d => `<option value="${d}"${d === v.dia ? " selected" : ""}>${DIAS[d]}</option>`).join("")}</select></label>
       <label class="field">Empieza <span class="muted">(hora de España)</span><input id="h_ini" type="time" step="900" value="${esc(v.inicio)}"></label>
       <label class="field">Duración<select id="h_dur">${[30, 45, 60, 75, 90, 120].map(x => `<option value="${x}"${x === dur ? " selected" : ""}>${durTxt(x)}</option>`).join("")}</select></label>
@@ -1921,7 +1929,12 @@ function formHorario(profId, h, preset = {}){
   const syncTipo = () => { const dp = tipoSel() === "disponible"; m.querySelector("#h_dest_box").hidden = dp; info.hidden = dp; m.querySelector("#h_nota").placeholder = dp ? "Ej.: para alumno nuevo B1" : "Ej.: cada dos semanas"; };
   m.querySelectorAll("input[name=h_tipo]").forEach(r => r.onchange = syncTipo);
   const pinta = () => { const d = dests.find(x => x.tipo + ":" + x.id === dsel.value); const t = d ? d.alumnos.map(id => { const a = alumnadoIrene().find(x => x.id === id), f = textoFranjas(disponibilidadDe(id)); return f ? `${a ? a.nombre : "?"}: ${f}` : ""; }).filter(Boolean) : []; info.textContent = t.length ? "Disponibilidad · " + t.join(" · ") : ""; };
-  dsel.onchange = pinta; pinta(); syncTipo();
+  const fueraBox = m.querySelector("#h_fuera");
+  const pintaFuera = () => { const d = dests.find(x => x.tipo + ":" + x.id === dsel.value), ini = m.querySelector("#h_ini").value;
+    const fu = tipoSel() === "clase" && d && ini ? fueraDisp(d, Number(m.querySelector("#h_dia").value), mins(ini), mins(ini) + Number(m.querySelector("#h_dur").value)) : [];
+    fueraBox.hidden = !fu.length; if (fu.length) m.querySelector("#h_fuera_t").textContent = `${nombresY(fu)} no ${fu.length > 1 ? "han" : "ha"} marcado disponibilidad a esta hora.`; };
+  m.querySelector("#fh2").addEventListener("change", pintaFuera); m.querySelector("#fh2").addEventListener("input", pintaFuera);
+  dsel.onchange = () => { pinta(); pintaFuera(); }; pinta(); syncTipo(); pintaFuera();
   const bo = m.querySelector("#h_borrar"); if (bo) bo.onclick = () => guardar([{ coleccion: "horarios", id: h.id, datos: null }], "Quitar del horario", "Quitado del horario.");
   m.querySelector("#fh2").onsubmit = e => {
     e.preventDefault();
@@ -1932,7 +1945,7 @@ function formHorario(profId, h, preset = {}){
     const fin = mins(ini) + Number(m.querySelector("#h_dur").value); if (fin > 24 * 60) return fail("La clase no puede pasar de medianoche.");
     const [tipo, id] = (dsel.value || ":").split(":");
     const datos = { ...(h ? sinId(h) : { creadoEn: Date.now() }), profesorId: profId, dia: Number(m.querySelector("#h_dia").value), inicio: ini, fin: hhmmA(fin),
-      tipo: esDisp ? "disponible" : "clase", destino: esDisp ? null : { tipo, id }, nota: m.querySelector("#h_nota").value.trim() };
+      tipo: esDisp ? "disponible" : "clase", destino: esDisp ? null : { tipo, id }, nota: m.querySelector("#h_nota").value.trim(), dispOk: !esDisp && !fueraBox.hidden && m.querySelector("#h_ok").checked };
     guardar([{ coleccion: "horarios", id: h ? h.id : D.nuevoId("horarios", "ho"), nuevo, datos }], "Horario", nuevo ? (esDisp ? "Bloque disponible añadido." : "Clase colocada en el horario.") : "Horario guardado.");
   };
 }
@@ -2019,7 +2032,8 @@ function conectarArrastreHorario(v){
     const [tipo, id] = li.dataset.arrDest.split(":");
     arrastrar(li, pd, { nombre: li.dataset.arrNombre, dur: 60, agarre: 0, quitable: false, soltar: dest => {
       if (!dest || dest === "lista") return;
-      guardar([{ coleccion: "horarios", id: D.nuevoId("horarios", "ho"), nuevo: true, datos: { profesorId: profVista(), dia: dest.dia, inicio: dest.inicio, fin: hhmmA(mins(dest.inicio) + 60), destino: { tipo, id }, nota: "", creadoEn: Date.now() } }],
+      const ok = confirmarFuera(destinoDe(profVista(), { tipo, id }), dest.dia, mins(dest.inicio), mins(dest.inicio) + 60); if (ok === null) return;
+      guardar([{ coleccion: "horarios", id: D.nuevoId("horarios", "ho"), nuevo: true, datos: { profesorId: profVista(), dia: dest.dia, inicio: dest.inicio, fin: hhmmA(mins(dest.inicio) + 60), destino: { tipo, id }, nota: "", dispOk: ok, creadoEn: Date.now() } }],
         "Colocar en el horario", `${li.dataset.arrNombre}: ${DIAS[dest.dia].toLowerCase()} ${dest.inicio}.`);
     } });
   }));
@@ -2045,7 +2059,8 @@ function conectarArrastreHorario(v){
       if (!dest) return;
       if (dest === "lista") { guardar([{ coleccion: "horarios", id: h.id, datos: null }], "Quitar del horario", esDisponible(h) ? "Bloque disponible quitado." : "Clase quitada del horario."); return; }
       if (dest.dia === h.dia && dest.inicio === h.inicio) return;
-      guardar([{ coleccion: "horarios", id: h.id, datos: { ...sinId(h), dia: dest.dia, inicio: dest.inicio, fin: hhmmA(mins(dest.inicio) + mins(h.fin) - mins(h.inicio)) } }], "Mover en el horario", `${esDisponible(h) ? "Disponible movido" : "Movida"} a ${DIAS[dest.dia].toLowerCase()} ${dest.inicio}.`);
+      const dur = mins(h.fin) - mins(h.inicio), ok = esDisponible(h) ? false : confirmarFuera(destinoDe(h.profesorId, h.destino), dest.dia, mins(dest.inicio), mins(dest.inicio) + dur); if (ok === null) return;
+      guardar([{ coleccion: "horarios", id: h.id, datos: { ...sinId(h), dia: dest.dia, inicio: dest.inicio, fin: hhmmA(mins(dest.inicio) + dur), dispOk: ok } }], "Mover en el horario", `${esDisponible(h) ? "Disponible movido" : "Movida"} a ${DIAS[dest.dia].toLowerCase()} ${dest.inicio}.`);
     } });
   }));
 }
@@ -2603,7 +2618,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30l");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30m");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2622,7 +2637,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30l");
+    D = await import("./datos.js?v=2026-11-30m");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";

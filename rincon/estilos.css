@@ -552,3 +552,5 @@ body.arrastrando, body.arrastrando *{cursor:grabbing!important;user-select:none!
 .sp-h.disp{background:color-mix(in srgb,#D4789B 22%,var(--surface));color:#9C3E63;font-weight:600}
 .franjas li{flex-wrap:nowrap}.franjas li select,.franjas li input{width:auto;min-width:0;flex:0 1 auto}.franjas li select{flex:1 1 120px;max-width:170px}
 @media (max-width:520px){.franjas li{flex-wrap:wrap}}
+.fuera-box{border:1px solid color-mix(in srgb,var(--urgent) 40%,transparent);background:color-mix(in srgb,var(--urgent) 7%,var(--surface));border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:6px}
+.fuera-box p{margin:0;font-size:.84rem;color:var(--urgent);font-weight:600}
