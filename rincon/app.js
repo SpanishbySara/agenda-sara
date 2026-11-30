@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30k";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30k";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30k";
+export const VERSION = "2026-11-30l";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30l";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30l";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -2153,7 +2153,7 @@ const alumnadoIrene = () => (S.rincon.alumnos || []).filter(a => a.academiaId ==
 const alumnadoCoord = () => { const mios = new Set(misAlumnos().map(a => a.id)); return alumnadoIrene().filter(a => !mios.has(a.id)); };
 const profesoras = () => profesores().filter(p => !p.esYo);
 const disponibilidadDe = id => (S.rincon.disponibilidad || []).find(d => d.id === id) || null;
-const textoFranjas = d => d && d.franjas && d.franjas.length ? d.franjas.map(f => `${DIAS[f.dia].slice(0, 3)} ${f.inicio}–${f.fin}`).join(" · ") : "";
+const textoFranjas = d => d && d.franjas && d.franjas.length ? agruparFranjas(d.franjas).map(f => { const ds = diasDeRango(f.dia); return `${ds.length > 1 ? (ds.length === 7 ? "Todos los días" : `${DIAS[ds[0]].slice(0, 3)}–${DIAS[ds[ds.length - 1]].slice(0, 3)}`) : DIAS[ds[0]].slice(0, 3)} ${f.inicio}–${f.fin}`; }).join(" · ") : "";
 const minutosHorario = h => (h || []).reduce((t, f) => t + Math.max(0, mins(f.fin) - mins(f.inicio)), 0);
 
 /** Cambios para asignar un profesor: cierra la asignación vigente y abre otra. */
@@ -2169,12 +2169,27 @@ function cambiosAsignar(alumno, profesorId, modalidad, horario){
   return out;
 }
 
+/** Rangos de días que se pueden elegir de una vez. */
+const RANGOS_DIAS = [["1-5", "Lunes a viernes"], ["1-4", "Lunes a jueves"], ["2-5", "Martes a viernes"], ["1-3", "Lunes a miércoles"], ["6-7", "Sábado y domingo"], ["1-7", "Todos los días"]];
+const diasDeRango = r => { const [x, y] = String(r).split("-").map(Number); return y ? Array.from({ length: y - x + 1 }, (_, i) => x + i) : [x]; };
+/** Junta en una fila los días con la misma hora que forman un rango (p. ej. lunes a viernes 17:00–20:00). */
+function agruparFranjas(franjas){
+  const filas = [], resto = [...(franjas || [])];
+  const porHora = new Map(); for (const f of resto) { const k = f.inicio + "|" + f.fin; if (!porHora.has(k)) porHora.set(k, new Set()); porHora.get(k).add(f.dia); }
+  const usados = new Set();
+  for (const [k, dias] of porHora) for (const [r] of RANGOS_DIAS) {
+    const ds = diasDeRango(r); if (ds.every(d => dias.has(d) && !usados.has(k + d))) { ds.forEach(d => usados.add(k + d)); const [inicio, fin] = k.split("|"); filas.push({ dia: r, inicio, fin }); }
+  }
+  for (const f of resto) if (!usados.has(f.inicio + "|" + f.fin + f.dia)) filas.push(f);
+  return filas.sort((x, y) => diasDeRango(x.dia)[0] - diasDeRango(y.dia)[0] || mins(x.inicio) - mins(y.inicio));
+}
 /** Editor de franjas horarias (disponibilidad o horario). */
 function editorFranjas(id, franjas){
-  const fila = f => `<li><select data-dia>${DIAS.slice(1).map((d, i) => `<option value="${i + 1}"${f && f.dia === i + 1 ? " selected" : ""}>${d}</option>`).join("")}</select>
+  const fila = f => `<li><select data-dia>${DIAS.slice(1).map((d, i) => `<option value="${i + 1}"${f && String(f.dia) === String(i + 1) ? " selected" : ""}>${d}</option>`).join("")}
+      <optgroup label="Varios días">${RANGOS_DIAS.map(([v, l]) => `<option value="${v}"${f && String(f.dia) === v ? " selected" : ""}>${l}</option>`).join("")}</optgroup></select>
     <input type="time" data-ini value="${f ? esc(f.inicio) : "17:00"}" step="900"><span>–</span><input type="time" data-fin value="${f ? esc(f.fin) : "18:00"}" step="900">
     <button type="button" class="iconbtn" data-quitarf aria-label="Quitar franja">✕</button></li>`;
-  return `<ul class="franjas" id="${id}">${(franjas || []).map(fila).join("")}</ul><button type="button" class="link" data-addf="${id}" style="align-self:flex-start">+ Añadir franja</button><template id="${id}_t">${fila(null)}</template>`;
+  return `<ul class="franjas" id="${id}">${agruparFranjas(franjas).map(fila).join("")}</ul><button type="button" class="link" data-addf="${id}" style="align-self:flex-start">+ Añadir franja</button><template id="${id}_t">${fila(null)}</template>`;
 }
 function conectarFranjas(root){
   const quitar = () => root.querySelectorAll("[data-quitarf]").forEach(b => b.onclick = () => b.closest("li").remove());
@@ -2185,16 +2200,15 @@ function conectarFranjas(root){
   });
 }
 function leerFranjas(root, id){
-  const out = [];
+  const out = [], vistos = new Set();
   for (const li of root.querySelectorAll(`#${id} li`)) {
-    const dia = Number(li.querySelector("[data-dia]").value), inicio = li.querySelector("[data-ini]").value, fin = li.querySelector("[data-fin]").value;
+    const dias = diasDeRango(li.querySelector("[data-dia]").value), inicio = li.querySelector("[data-ini]").value, fin = li.querySelector("[data-fin]").value;
     if (!inicio || !fin) continue;
-    if (mins(fin) <= mins(inicio)) return { error: `En ${DIAS[dia]}, la hora de fin tiene que ser posterior a la de inicio.` };
-    out.push({ dia, inicio, fin });
+    if (mins(fin) <= mins(inicio)) return { error: `En ${dias.length > 1 ? (RANGOS_DIAS.find(r => r[0] === li.querySelector("[data-dia]").value) || ["", "esos días"])[1].toLowerCase() : DIAS[dias[0]]}, la hora de fin tiene que ser posterior a la de inicio.` };
+    for (const dia of dias) { const k = dia + inicio + fin; if (!vistos.has(k)) { vistos.add(k); out.push({ dia, inicio, fin }); } }
   }
   return { franjas: out.sort((a, b) => a.dia - b.dia || mins(a.inicio) - mins(b.inicio)) };
 }
-
 
 /* ---- huecos de las profesoras para un alumno nuevo ---- */
 /** Horas ocupadas de una profesora: su horario fijo (sin los bloques «Disponible»); en mi caso, también mis clases de esta semana en la agenda. */
@@ -2208,18 +2222,17 @@ function ocupadoProf(pid, sinAlumno){
   return occ;
 }
 const restarTramos = (tramos, quitar) => tramos.flatMap(t => { let r = [[t.ini, t.fin]]; for (const q of quitar.filter(q => q.dia === t.dia)) r = r.flatMap(([a, b]) => q.fin <= a || q.ini >= b ? [[a, b]] : [[a, Math.min(b, q.ini)], [Math.max(a, q.fin), b]].filter(([x, y]) => y > x)); return r.map(([ini, fin]) => ({ ...t, ini, fin })); });
-/** Para unas franjas de disponibilidad: qué profesoras (yo incluida) tienen hueco y cuándo. Primero las que tienen un bloque «Disponible» que encaja. */
+/** Para unas franjas de disponibilidad: qué profesoras (yo incluida) tienen un bloque «Disponible» que encaja, y cuándo. Solo cuentan los bloques rosas. */
 function huecosProfesoras(franjas, nivel, sinAlumno){
   if (!franjas || !franjas.length) return null;
   const out = [];
   for (const p of [profById(YO), ...profesoras()]) {
     const occ = ocupadoProf(p.id, sinAlumno);
     const disp = restarTramos(horariosDe(p.id).filter(esDisponible).map(h => ({ dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), disp: true })), occ);
-    const libres = restarTramos(huecosLibres(jornadaDe(p.id), occ), disp);
     const encajes = [];
-    for (const t of [...disp, ...libres]) for (const f of franjas.filter(f => f.dia === t.dia)) {
+    for (const t of disp) for (const f of franjas.filter(f => f.dia === t.dia)) {
       const ini = Math.max(t.ini, mins(f.inicio)), fin = Math.min(t.fin, mins(f.fin));
-      if (fin - ini >= 60) encajes.push({ dia: t.dia, ini, fin, disp: !!t.disp });
+      if (fin - ini >= Math.min(60, t.fin - t.ini) && fin - ini >= 30) encajes.push({ dia: t.dia, ini, fin, disp: !!t.disp });
     }
     if (!encajes.length) continue;
     encajes.sort((a, b) => b.disp - a.disp || a.dia - b.dia || a.ini - b.ini);
@@ -2230,9 +2243,9 @@ function huecosProfesoras(franjas, nivel, sinAlumno){
 }
 function htmlHuecosProf(lista, conBoton){
   if (lista === null) return `<p class="muted" style="font-size:.82rem;margin:0">Añade su disponibilidad para ver qué profesora tiene hueco.</p>`;
-  if (!lista.length) return `<p class="muted" style="font-size:.82rem;margin:0">Ninguna profesora tiene una hora libre dentro de su disponibilidad (según los horarios y horarios de trabajo).</p>`;
+  if (!lista.length) return `<p class="muted" style="font-size:.82rem;margin:0">Ningún bloque «Disponible» de las profesoras coincide con su disponibilidad. Puedes marcarlos en Horarios o en Mi horario.</p>`;
   return `<ul class="sugprof">${lista.map(x => `<li><div class="sp-cab">${etiquetaProf(x.p.id)}${x.nivelOk ? "" : `<small class="muted">· no tiene ese nivel</small>`}${conBoton && puedeEscribir() ? `<button type="button" class="link" data-asigprof="${x.p.id}">Asignar</button>` : ""}</div>
-    <div class="sp-huecos">${x.encajes.slice(0, 6).map(e => `<span class="sp-h${e.disp ? " disp" : ""}">${DIAS_C[e.dia]} ${hhmmA(e.ini)}–${hhmmA(e.fin)}${e.disp ? " · disponible" : ""}</span>`).join("")}${x.encajes.length > 6 ? `<span class="muted">+${x.encajes.length - 6}</span>` : ""}</div></li>`).join("")}</ul>`;
+    <div class="sp-huecos">${x.encajes.slice(0, 6).map(e => `<span class="sp-h${e.disp ? " disp" : ""}">${DIAS_C[e.dia]} ${hhmmA(e.ini)}–${hhmmA(e.fin)}</span>`).join("")}${x.encajes.length > 6 ? `<span class="muted">+${x.encajes.length - 6}</span>` : ""}</div></li>`).join("")}</ul>`;
 }
 /** Alta o edición de un alumno de la academia desde Jefa de estudios. */
 function formAlumnoCoord(alumno, preset = {}){
@@ -2251,7 +2264,7 @@ function formAlumnoCoord(alumno, preset = {}){
       <label class="field">Profesora<select id="c_prof"><option value="">Sin asignar</option><option value="${YO}"${act && act.profesorId === YO ? " selected" : ""}>Sara (yo)</option>${profesoras().map(p => `<option value="${p.id}"${act && act.profesorId === p.id ? " selected" : ""}>${esc(p.esYo ? "Sara (yo)" : p.nombre)}</option>`).join("")}</select></label>
       <fieldset class="field full"><legend>Disponibilidad <span class="muted">· la del formulario de entrada, en hora de España</span></legend>${editorFranjas("c_disp", disp && disp.franjas)}
         <label class="field" style="margin-top:8px">Notas de disponibilidad<input id="c_dnotas" value="${esc((disp && disp.notas) || "")}" maxlength="200" placeholder="Ej.: flexible · mejor por la tarde · vive en Japón (+8 h)"></label></fieldset>
-      <div class="field full sug-box"><span class="sug-tit">Profesoras con hueco en su disponibilidad</span><div id="c_sug"></div></div>
+      <div class="field full sug-box"><span class="sug-tit">Bloques «Disponible» que encajan con su disponibilidad</span><div id="c_sug"></div></div>
       <label class="field full">Observaciones de coordinación<textarea id="c_obs" rows="2" maxlength="1000">${esc(a.observacionesCoord || "")}</textarea></label>
       <p class="err full" id="f_err" hidden></p>
       <div class="mfoot full"><button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary">Guardar</button></div>
@@ -2295,7 +2308,7 @@ function tabCoordinacion(a){
       <div class="full"><dt>Disponibilidad</dt><dd>${esc(textoFranjas(disp) || "Sin indicar")}${disp && disp.notas ? `<br><span class="muted">${esc(disp.notas)}</span>` : ""}</dd></div>
     </dl>
     ${a.observacionesCoord ? `<p class="note">${esc(a.observacionesCoord)}</p>` : ""}
-    ${!act ? `<section class="section"><header><h3>Profesoras con hueco</h3></header>${htmlHuecosProf(huecosProfesoras(disp && disp.franjas, nivelActual(a), a.id), false)}<p class="muted" style="font-size:.78rem;margin:6px 0 0">Para asignarla, pulsa «Editar coordinación».</p></section>` : ""}
+    ${!act ? `<section class="section"><header><h3>Bloques «Disponible» que encajan</h3></header>${htmlHuecosProf(huecosProfesoras(disp && disp.franjas, nivelActual(a), a.id), false)}<p class="muted" style="font-size:.78rem;margin:6px 0 0">Para asignarla, pulsa «Editar coordinación».</p></section>` : ""}
     ${puedeEscribir() ? `<button class="btn sm" type="button" id="editCoord" style="align-self:flex-start">Editar coordinación</button>` : ""}
     ${(() => { const inc = (S.rincon.incidencias || []).filter(i => i.alumnoId === a.id); return `<section class="section"><header><h3>Incidencias</h3>${puedeEscribir() ? `<button class="link" type="button" id="incAlumno">+ Nueva</button>` : ""}</header>
       ${inc.length ? `<ul class="hist">${inc.map(i => `<li><span class="num">${fechaCorta(i.fecha)}</span><span>${esc(i.descripcion.slice(0, 70))}</span><span class="pill ${ESTADOS_INC[i.estado]?.[1] || "mute"}">${ESTADOS_INC[i.estado]?.[0] || ""}</span></li>`).join("")}</ul>` : `<p class="empty">Sin incidencias.</p>`}</section>`; })()}
@@ -2590,7 +2603,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30k");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30l");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2609,7 +2622,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30k");
+    D = await import("./datos.js?v=2026-11-30l");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
