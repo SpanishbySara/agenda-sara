@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30n";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30n";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30n";
+export const VERSION = "2026-11-30o";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30o";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30o";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -1840,16 +1840,20 @@ window.addEventListener("resize", () => { if (!horarioFS) return; clearTimeout(f
 const horariosDe = profId => (S.rincon.horarios || []).filter(h => h.profesorId === profId);
 /** Lo que se puede colocar en el horario de una profesora: sus parejas y grupos, y sus alumnos que no están en ninguno. */
 function destinosDe(profId){
-  if (profId === YO) {
-    const out = gruposVivos().filter(g => g.profesorId === YO).map(g => ({ tipo: "grupo", id: g.id, nombre: g.nombre, sub: tipoGrupo(g), alumnos: (g.miembros || []).filter(m => !m.hasta || m.hasta > hoyK()).map(m => m.alumnoId) }));
-    for (const a of misAlumnos()) if (a.estado !== "finalizado" && !companeros(a.id))
-      out.push({ tipo: "alumno", id: a.id, nombre: nombreCompleto(a), sub: "Individual" + (a.academiaId === "spanish-with-irene" ? "" : " · " + ((academias().find(x => x.id === a.academiaId) || {}).corto || "")), alumnos: [a.id] });
-    return out.sort((x, y) => x.nombre.localeCompare(y.nombre, "es"));
-  }
-  const al = alumnadoIrene().filter(a => a.estado !== "finalizado"), out = [];
-  for (const g of gruposVivos().filter(g => g.profesorId === profId)) out.push({ tipo: "grupo", id: g.id, nombre: g.nombre, sub: tipoGrupo(g), alumnos: (g.miembros || []).filter(m => !m.hasta || m.hasta > hoyK()).map(m => m.alumnoId) });
-  for (const a of al) { const act = asignacionActual(a.id); if (act && act.profesorId === profId && !companeros(a.id)) out.push({ tipo: "alumno", id: a.id, nombre: nombreCompleto(a), sub: "Individual", alumnos: [a.id] }); }
-  return out.sort((x, y) => x.nombre.localeCompare(y.nombre, "es"));
+  const out = gruposVivos().filter(g => g.profesorId === profId).map(g => ({ tipo: "grupo", id: g.id, nombre: g.nombre, sub: tipoGrupo(g), alumnos: (g.miembros || []).filter(m => !m.hasta || m.hasta > hoyK()).map(m => m.alumnoId) }));
+  const alumnos = new Map((S.rincon.alumnos || []).map(a => [a.id, a])), vistos = new Set();
+  const sufijo = a => a.academiaId && a.academiaId !== "spanish-with-irene" ? " · " + ((academias().find(x => x.id === a.academiaId) || {}).corto || "") : "";
+  const indiv = (a, extra, grupoId) => { if (!a || vistos.has(a.id) || a.estado === "finalizado") return; vistos.add(a.id);
+    out.push({ tipo: "alumno", id: a.id, nombre: nombreCompleto(a), sub: "Individual" + sufijo(a) + (extra ? " · " + extra : ""), alumnos: [a.id], grupoId: grupoId || null }); };
+  const suyos = profId === YO ? misAlumnos() : alumnadoIrene().filter(a => { const act = asignacionActual(a.id); return act && act.profesorId === profId; });
+  // primero los individuales de verdad; después, los que están en pareja o grupo (por si de momento dan clase sola/o)
+  for (const a of suyos) if (!companeros(a.id)) indiv(a);
+  for (const a of suyos) { const c = companeros(a.id); if (c) indiv(a, `sin ${c.g.tipo === "pareja" ? "su pareja" : "su grupo"} (${c.g.nombre})`, c.g.id); }
+  // alumnos de una propuesta guardada para esta profesora (aún no son pareja)
+  for (const pp of (S.rincon.propuestas || []).filter(x => x.estado === "guardada" && x.profesorId === profId))
+    for (const id of pp.miembros || []) { const otros = (pp.miembros || []).filter(o => o !== id).map(o => alumnos.get(o)).filter(Boolean).map(o => o.nombre);
+      indiv(alumnos.get(id), `propuesta con ${nombresY(otros)}`); }
+  return out.sort((x, y) => !!x.grupoId - !!y.grupoId || x.nombre.localeCompare(y.nombre, "es"));
 }
 const destinoDe = (profId, d) => destinosDe(profId).find(x => x.tipo === d.tipo && x.id === d.id) || null;
 /** Colores del horario por tipo de clase. */
@@ -1896,7 +1900,9 @@ function vHorarioCoord(propio){
     if (propio && d && !pasaPrivDest(d)) return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: "Ocupado", sub: "", color: "#8a8079", clase: "", attrs: "", aviso: "" };
     return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: d ? d.nombre : "(ya no está con esta profesora)", sub: d ? d.sub + (tipoCl === "prueba" ? " · en prueba" : "") : "", color: COLOR_CLASE[tipoCl], clase: tipoCl, attrs: `data-horario="${esc(h.id)}" data-arr-nombre="${esc(d ? d.nombre : "")}"`, aviso: d ? avisoHorario(h, hs, d) : "revisa esta clase", quitar: puedeEscribir() ? h.id : "" }; });
   const libres = huecosLibres(jornada, bloques);
-  const sinHora = dests.filter(d => pasaPrivDest(d) && !hs.some(h => h.destino && h.destino.tipo === d.tipo && h.destino.id === d.id));
+  const colocado = (tipo, id) => hs.some(h => h.destino && h.destino.tipo === tipo && h.destino.id === id);
+  // los alumnos de una pareja o grupo ya colocado no salen sueltos en la lista (se pueden elegir igualmente en «+ Colocar»)
+  const sinHora = dests.filter(d => pasaPrivDest(d) && !colocado(d.tipo, d.id) && !(d.grupoId && colocado("grupo", d.grupoId)));
   const disp = bloques.filter(b => b.clase === "disponible"), dispMin = disp.reduce((t, b) => t + b.fin - b.ini, 0);
   const dias = [1, 2, 3, 4, 5, 6, 7].filter(dia => dia <= 5 || hs.some(h => h.dia === dia) || jornada.some(j => j.dia === dia)).map(dia => ({ dia, etiqueta: DIAS_C[dia] }));
   const libreTotal = libres.reduce((t, l) => t + l.fin - l.ini, 0), ocupado = bloques.filter(b => b.clase !== "disponible").reduce((t, b) => t + b.fin - b.ini, 0);
@@ -2632,7 +2638,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30n");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30o");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2651,7 +2657,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30n");
+    D = await import("./datos.js?v=2026-11-30o");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
