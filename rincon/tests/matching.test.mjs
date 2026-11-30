@@ -11,11 +11,17 @@ test("huecos comunes entre disponibilidades", () => {
   assert.deepEqual(coincidencias([[{ dia: 1, inicio: "10:00", fin: "11:00" }], [{ dia: 2, inicio: "10:00", fin: "11:00" }]]), []);
 });
 
-test("pareja ideal: mismo nivel, coinciden, edades parecidas, misma profesora → alta", () => {
+test("pareja ideal: mismo nivel, coinciden, edades parecidas → alta", () => {
   const r = puntuarPareja(al("ana"), al("eva", { edad: 34 }));
   assert.equal(r.compatibilidad, "alta");
   assert.equal(r.puntos, 90);
   assert.ok(r.motivos.some(m => m.startsWith("Coinciden: miércoles 18:00–20:00")));
+});
+
+test("la profesora no cuenta en la puntuación", () => {
+  const misma = puntuarPareja(al("ana"), al("eva")), distinta = puntuarPareja(al("ana", { profesorId: "sara" }), al("eva")), sin = puntuarPareja(al("ana", { profesorId: null }), al("eva"));
+  assert.equal(distinta.puntos, misma.puntos); assert.equal(sin.puntos, misma.puntos);
+  assert.ok(!distinta.avisos.some(a => /profesora/i.test(a)));
 });
 
 test("si no coinciden en ningún hueco, siempre baja", () => {

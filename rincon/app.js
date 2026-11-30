@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30q";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30q";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30q";
+export const VERSION = "2026-11-30r";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30r";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30r";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -687,7 +687,7 @@ function vMatching(){
     ${lista.length ? `<div class="propuestas">${lista.map(x => tarjetaPropuesta(x)).join("")}</div>`
       : `<p class="empty">${cand.length < mTam ? `Hacen falta al menos ${mTam} alumnos sin pareja ni grupo. Los marcados como «solo clases individuales» no entran.` : "No hay más propuestas nuevas."}</p>`}</section>
   ${quienEntraMatching(cand)}
-  <p class="note">Puntos: nivel (35), disponibilidad (30), edad (15), profesora (10) y objetivos o aficiones en común (10). Si no coinciden en ningún hueco, la compatibilidad es baja; si falta la disponibilidad de alguien, como mucho media.</p>`;
+  <p class="note">Puntos: nivel (40), disponibilidad (35), edad (15) y objetivos o aficiones en común (10). La profesora no cuenta: puedes juntar a tus alumnos con los de Blanca u otras profesoras. Si no coinciden en ningún hueco, la compatibilidad es baja; si falta la disponibilidad de alguien, como mucho media.</p>`;
 }
 
 /** Lista de quién entra en el matching y por qué no entran los demás. */
@@ -2660,7 +2660,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30q");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30r");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2679,7 +2679,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30q");
+    D = await import("./datos.js?v=2026-11-30r");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";

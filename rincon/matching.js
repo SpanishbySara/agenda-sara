@@ -46,9 +46,9 @@ export function puntuarPareja(a, b){
   let p = 0;
   // Nivel
   const ia = NIVELES.indexOf(a.nivel), ib = NIVELES.indexOf(b.nivel);
-  if (ia < 0 || ib < 0) { p += 10; avisos.push("Falta el nivel de " + (ia < 0 ? a.nombre : b.nombre)); }
-  else if (ia === ib) { p += 35; motivos.push(`Mismo nivel (${a.nivel})`); }
-  else if (Math.abs(ia - ib) === 1) { p += 15; motivos.push(`Niveles contiguos (${a.nivel} y ${b.nivel})`); }
+  if (ia < 0 || ib < 0) { p += 12; avisos.push("Falta el nivel de " + (ia < 0 ? a.nombre : b.nombre)); }
+  else if (ia === ib) { p += 40; motivos.push(`Mismo nivel (${a.nivel})`); }
+  else if (Math.abs(ia - ib) === 1) { p += 18; motivos.push(`Niveles contiguos (${a.nivel} y ${b.nivel})`); }
   else avisos.push(`Niveles distintos (${a.nivel} y ${b.nivel})`);
   // Disponibilidad
   const tienenA = (a.franjas || []).length > 0, tienenB = (b.franjas || []).length > 0;
@@ -56,9 +56,9 @@ export function puntuarPareja(a, b){
   if (tienenA && tienenB) {
     huecos = coincidencias([a.franjas, b.franjas]);
     if (!huecos.length) { sinHueco = true; avisos.push("No coinciden en ningún hueco de su disponibilidad"); }
-    else if (maxHueco(huecos) >= 60) { p += 30; motivos.push("Coinciden: " + textoHuecos(huecos)); }
-    else { p += 10; motivos.push("Coinciden menos de 1 hora: " + textoHuecos(huecos)); }
-  } else { p += 10; avisos.push("Falta la disponibilidad de " + [!tienenA && a.nombre, !tienenB && b.nombre].filter(Boolean).join(" y ")); }
+    else if (maxHueco(huecos) >= 60) { p += 35; motivos.push("Coinciden: " + textoHuecos(huecos)); }
+    else { p += 12; motivos.push("Coinciden menos de 1 hora: " + textoHuecos(huecos)); }
+  } else { p += 12; avisos.push("Falta la disponibilidad de " + [!tienenA && a.nombre, !tienenB && b.nombre].filter(Boolean).join(" y ")); }
   // Edad
   if (Number.isInteger(a.edad) && Number.isInteger(b.edad)) {
     const d = Math.abs(a.edad - b.edad);
@@ -66,10 +66,7 @@ export function puntuarPareja(a, b){
     else if (d <= 15) { p += 8; motivos.push(`${d} años de diferencia`); }
     else avisos.push(`${d} años de diferencia`);
   } else p += 7;
-  // Profesora
-  if (a.profesorId && a.profesorId === b.profesorId) { p += 10; motivos.push("Misma profesora"); }
-  else if (!a.profesorId || !b.profesorId) p += 7;
-  else { p += 3; avisos.push("Tienen profesoras distintas"); }
+  // La profesora no cuenta: se puede juntar a alumnos de profesoras distintas sin que baje la puntuación.
   // Objetivos y aficiones
   const comunes = [...palabras(a.texto)].filter(w => palabras(b.texto).has(w));
   if (comunes.length) { p += Math.min(10, comunes.length * 5); motivos.push("En común: " + comunes.slice(0, 3).join(", ")); }
@@ -91,8 +88,6 @@ export function puntuarGrupo(miembros){
     huecos = coincidencias(miembros.map(m => m.franjas));
     if (huecos.length) motivos.push("Coinciden todos: " + textoHuecos(huecos)); else { sinHueco = true; avisos.push("No hay ningún hueco en el que coincidan todos"); }
   } else avisos.push("Falta la disponibilidad de " + miembros.filter(m => !(m.franjas || []).length).map(m => m.nombre).join(", "));
-  const profes = new Set(miembros.map(m => m.profesorId).filter(Boolean));
-  if (profes.size === 1 && miembros.every(m => m.profesorId)) motivos.push("Misma profesora"); else if (profes.size > 1) avisos.push("Tienen profesoras distintas");
   const edades = miembros.map(m => m.edad).filter(Number.isInteger);
   if (edades.length === miembros.length) { const d = Math.max(...edades) - Math.min(...edades); (d <= 10 ? motivos : avisos).push(`Edades de ${Math.min(...edades)} a ${Math.max(...edades)}`); }
   return { puntos, compatibilidad: compatibilidad(puntos, sinHueco, conFranjas.length < miembros.length), motivos, avisos, huecos, sinHueco };
