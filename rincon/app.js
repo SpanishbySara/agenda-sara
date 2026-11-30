@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30f";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30f";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30f";
+export const VERSION = "2026-11-30g";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30g";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30g";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -1789,7 +1789,7 @@ function rejilla({ dias, bloques, libres, vacioClic, altoDisponible }){
     ${dias.map(d => `<div class="rj-col" style="height:${alto}px" data-dia="${d.dia}" data-desde="${desde}" data-px="${PX}"${vacioClic ? ' data-vacio="1"' : ""}>
       ${horas.slice(1, -1).map(h => `<i class="rj-linea" style="top:${(h - desde) * PX}px"></i>`).join("")}
       ${libres.filter(l => l.dia === d.dia).map(l => `<div class="rj-libre" style="top:${(l.ini - desde) * PX}px;height:${(l.fin - l.ini) * PX}px" title="Libre ${hhmmA(l.ini)}–${hhmmA(l.fin)}"><span>Libre · ${durTxt(l.fin - l.ini)}</span></div>`).join("")}
-      ${bloques.filter(b => b.dia === d.dia).map(b => `<div class="rj-bloque${b.aviso ? " aviso" : ""}${b.clase === "prueba" ? " prueba" : ""}" style="top:${(b.ini - desde) * PX}px;height:${Math.max(22, (b.fin - b.ini) * PX - 2)}px;--c:${b.color}" ${b.attrs || ""} title="${esc(hhmmA(b.ini) + "–" + hhmmA(b.fin) + " · " + b.titulo + (b.aviso ? " · " + b.aviso : ""))}"><b>${esc(b.titulo)}</b><small>${hhmmA(b.ini)}–${hhmmA(b.fin)}${b.sub ? " · " + esc(b.sub) : ""}</small>${b.aviso ? `<small class="rj-aviso">! ${esc(b.aviso)}</small>` : ""}</div>`).join("")}
+      ${bloques.filter(b => b.dia === d.dia).map(b => `<div class="rj-bloque${b.aviso ? " aviso" : ""}${b.clase === "prueba" ? " prueba" : ""}${b.clase === "disponible" ? " disponible" : ""}" style="top:${(b.ini - desde) * PX}px;height:${Math.max(22, (b.fin - b.ini) * PX - 2)}px;--c:${b.color}" ${b.attrs || ""} title="${esc(hhmmA(b.ini) + "–" + hhmmA(b.fin) + " · " + b.titulo + (b.aviso ? " · " + b.aviso : ""))}"><b>${esc(b.titulo)}</b><small>${hhmmA(b.ini)}–${hhmmA(b.fin)}${b.sub ? " · " + esc(b.sub) : ""}</small>${b.aviso ? `<small class="rj-aviso">! ${esc(b.aviso)}</small>` : ""}</div>`).join("")}
     </div>`).join("")}
   </div></div>`;
 }
@@ -1819,7 +1819,8 @@ function destinosDe(profId){
 }
 const destinoDe = (profId, d) => destinosDe(profId).find(x => x.tipo === d.tipo && x.id === d.id) || null;
 /** Colores del horario por tipo de clase. */
-const COLOR_CLASE = { individual: "#B35B3A", pareja: "#626833", grupo: "#7D4E6E", prueba: "#C99A2E" };
+const COLOR_CLASE = { individual: "#B35B3A", pareja: "#626833", grupo: "#7D4E6E", prueba: "#C99A2E", disponible: "#D4789B" };
+const esDisponible = h => h && h.tipo === "disponible";
 function claseDeDestino(dest){
   if (!dest) return "individual";
   if (dest.tipo === "alumno") return "individual";
@@ -1827,11 +1828,12 @@ function claseDeDestino(dest){
   if (g && g.estado === "prueba") return "prueba";
   return g && g.tipo === "pareja" ? "pareja" : "grupo";
 }
-const leyendaClases = () => `<div class="leyenda-cl">${[["individual", "Individual"], ["pareja", "Pareja"], ["grupo", "Grupo"], ["prueba", "En prueba"]].map(([k, l]) => `<span class="${k === "prueba" ? "prueba" : ""}" style="--c:${COLOR_CLASE[k]}"><i></i>${l}</span>`).join("")}</div>`;
+const leyendaClases = () => `<div class="leyenda-cl">${[["individual", "Individual"], ["pareja", "Pareja"], ["grupo", "Grupo"], ["prueba", "En prueba"], ["disponible", "Disponible"]].map(([k, l]) => `<span class="${k === "prueba" ? "prueba" : ""}" style="--c:${COLOR_CLASE[k]}"><i></i>${l}</span>`).join("")}</div>`;
 /** Avisos de una clase colocada: se solapa con otra o cae fuera de la disponibilidad de algún alumno. */
 function avisoHorario(h, todas, dest){
+  if (esDisponible(h)) return "";
   const i = mins(h.inicio), f = mins(h.fin);
-  if (todas.some(o => o.id !== h.id && o.dia === h.dia && mins(o.inicio) < f && i < mins(o.fin))) return "se solapa con otra clase";
+  if (todas.some(o => o.id !== h.id && !esDisponible(o) && o.dia === h.dia && mins(o.inicio) < f && i < mins(o.fin))) return "se solapa con otra clase";
   if (dest) for (const id of dest.alumnos) {
     const d = disponibilidadDe(id);
     if (d && (d.franjas || []).length && !d.franjas.some(fr => fr.dia === h.dia && mins(fr.inicio) <= i && f <= mins(fr.fin)))
@@ -1845,24 +1847,29 @@ function vHorarioCoord(){
   if (!profs.length) return `${aviso()}${headCoord("Horarios", "El horario semanal de cada profesora.")}<p class="empty">Añade primero a las profesoras en «Profesorado».</p>`;
   if (!profs.some(p => p.id === hProf)) hProf = profs[0].id;
   const hs = horariosDe(hProf), dests = destinosDe(hProf), jornada = jornadaDe(hProf);
-  const bloques = hs.map(h => { const d = destinoDe(hProf, h.destino);
+  const bloques = hs.map(h => {
+    if (esDisponible(h)) return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: "Disponible", sub: h.nota || "", color: COLOR_CLASE.disponible, clase: "disponible", attrs: `data-horario="${esc(h.id)}" data-arr-nombre="Disponible"`, aviso: "" };
+    const d = destinoDe(hProf, h.destino);
     const tipoCl = claseDeDestino(h.destino);
     return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: d ? d.nombre : "(ya no está con esta profesora)", sub: d ? d.sub + (tipoCl === "prueba" ? " · en prueba" : "") : "", color: COLOR_CLASE[tipoCl], clase: tipoCl, attrs: `data-horario="${esc(h.id)}" data-arr-nombre="${esc(d ? d.nombre : "")}"`, aviso: d ? avisoHorario(h, hs, d) : "revisa esta clase" }; });
   const libres = huecosLibres(jornada, bloques);
   const sinHora = dests.filter(d => !hs.some(h => h.destino && h.destino.tipo === d.tipo && h.destino.id === d.id));
+  const disp = bloques.filter(b => b.clase === "disponible"), dispMin = disp.reduce((t, b) => t + b.fin - b.ini, 0);
   const dias = [1, 2, 3, 4, 5, 6, 7].filter(dia => dia <= 5 || hs.some(h => h.dia === dia) || jornada.some(j => j.dia === dia)).map(dia => ({ dia, etiqueta: DIAS_C[dia] }));
-  const libreTotal = libres.reduce((t, l) => t + l.fin - l.ini, 0), ocupado = bloques.reduce((t, b) => t + b.fin - b.ini, 0);
-  if (horarioFS) return envolverFS(`Horario · ${esc(nombreProf(hProf))}`, `<span class="muted">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres</span>${leyendaClases()}`,
+  const libreTotal = libres.reduce((t, l) => t + l.fin - l.ini, 0), ocupado = bloques.filter(b => b.clase !== "disponible").reduce((t, b) => t + b.fin - b.ini, 0);
+  const resumenH = `${durTxt(ocupado)} de clase${dispMin ? ` · ${durTxt(dispMin)} disponibles` : ""} · ${durTxt(libreTotal)} libres`;
+  if (horarioFS) return envolverFS(`Horario · ${esc(nombreProf(hProf))}`, `<span class="muted">${resumenH}</span>${leyendaClases()}`,
     rejilla({ dias, bloques, libres, vacioClic: puedeEscribir(), altoDisponible: altoFS() }));
   return `${aviso()}
   ${headCoord("Horarios", "Coloca a los alumnos, parejas y grupos de cada profesora y mira sus horas libres. Pulsa un hueco para colocar una clase o una clase para moverla. Horas de España.",
-    `<div class="headside">${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaBtn">Horario de trabajo</button><button class="btn primary oliva" type="button" id="colocar">+ Colocar clase</button>` : ""}</div>`)}
+    `<div class="headside">${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaBtn">Horario de trabajo</button><button class="btn primary oliva" type="button" id="colocar">+ Colocar</button>` : ""}</div>`)}
   <div class="tools"><div class="seg profes" role="group" aria-label="Profesora">${profs.map(p => `<button type="button" data-hprof="${p.id}" aria-pressed="${hProf === p.id}" style="--pc:${colorProf(p.id)}"><i></i>${esc(p.nombre)}</button>`).join("")}</div>
-    <span class="muted" style="font-size:.85rem">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres a la semana</span>${leyendaClases()}</div>
+    <span class="muted" style="font-size:.85rem">${resumenH} a la semana</span>${leyendaClases()}</div>
   <div class="horario-cols">
     ${rejilla({ dias, bloques, libres, vacioClic: puedeEscribir() })}
     <aside class="sinhora"><h3>Sin hora asignada <span class="muted">(${sinHora.length})</span></h3>
       <p class="muted" style="font-size:.78rem;margin:0 0 8px">Arrástralos al horario. Para quitar una clase del horario, arrástrala aquí.</p>
+      ${puedeEscribir() ? `<div class="arrastrable bloque-disp" data-arr-disp="1" data-arr-nombre="Disponible"><span class="asa" aria-hidden="true">⋮⋮</span><b>Bloque disponible</b><small>Arrástralo para marcar un hueco para un alumno</small></div>` : ""}
       ${sinHora.length ? `<ul>${sinHora.map(d => `<li class="arrastrable" data-arr-dest="${d.tipo}:${d.id}" data-arr-nombre="${esc(d.nombre)}"><span class="asa" aria-hidden="true" style="color:${COLOR_CLASE[claseDeDestino(d)]}">⋮⋮</span><button class="link" type="button" data-colocar="${d.tipo}:${d.id}">${esc(d.nombre)}</button><small>${esc(d.sub)}${(() => { const t = d.alumnos.map(id => textoFranjas(disponibilidadDe(id))).filter(Boolean)[0]; return t ? " · " + esc(t) : ""; })()}</small></li>`).join("")}</ul>` : `<p class="empty">Todo colocado.</p>`}
     </aside>
   </div>`;
@@ -1872,9 +1879,13 @@ function formHorario(profId, h, preset = {}){
   const v = h || { dia: preset.dia || 1, inicio: preset.inicio || "17:00", fin: "", destino: preset.destino || (dests[0] ? { tipo: dests[0].tipo, id: dests[0].id } : null), nota: "" };
   const dur = h ? mins(h.fin) - mins(h.inicio) : 60;
   const sel = v.destino ? v.destino.tipo + ":" + v.destino.id : "";
-  const m = modal(`<h2>${nuevo ? "Colocar clase" : "Clase del horario"} · ${esc(nombreProf(profId))}</h2>
+  const disp0 = h ? esDisponible(h) : !!preset.disponible;
+  const m = modal(`<h2>${nuevo ? "Colocar en el horario" : disp0 ? "Bloque disponible" : "Clase del horario"} · ${esc(nombreProf(profId))}</h2>
     <form id="fh2" class="fgrid" novalidate>
-      <label class="field full">Alumno, pareja o grupo<select id="h_dest">${dests.map(d => `<option value="${d.tipo}:${d.id}"${d.tipo + ":" + d.id === sel ? " selected" : ""}>${esc(d.nombre)} · ${esc(d.sub)}</option>`).join("")}</select></label>
+      <fieldset class="field full"><legend>Tipo</legend><div class="estados">
+        <label class="check"><input type="radio" name="h_tipo" value="clase"${disp0 ? "" : " checked"}> Clase con un alumno, pareja o grupo</label>
+        <label class="check"><input type="radio" name="h_tipo" value="disponible"${disp0 ? " checked" : ""}> <span class="punto-rosa"></span>Disponible (hueco para un alumno)</label></div></fieldset>
+      <label class="field full" id="h_dest_box">Alumno, pareja o grupo<select id="h_dest">${dests.map(d => `<option value="${d.tipo}:${d.id}"${d.tipo + ":" + d.id === sel ? " selected" : ""}>${esc(d.nombre)} · ${esc(d.sub)}</option>`).join("")}</select></label>
       <p class="muted full" id="h_disp" style="font-size:.84rem;margin:0"></p>
       <label class="field">Día<select id="h_dia">${[1, 2, 3, 4, 5, 6, 7].map(d => `<option value="${d}"${d === v.dia ? " selected" : ""}>${DIAS[d]}</option>`).join("")}</select></label>
       <label class="field">Empieza <span class="muted">(hora de España)</span><input id="h_ini" type="time" step="900" value="${esc(v.inicio)}"></label>
@@ -1884,18 +1895,23 @@ function formHorario(profId, h, preset = {}){
       <div class="mfoot full">${nuevo ? "" : `<span class="mfoot-izq"><button type="button" class="link danger-l" id="h_borrar">Quitar del horario</button></span>`}<button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary oliva">Guardar</button></div>
     </form>`);
   const dsel = m.querySelector("#h_dest"), info = m.querySelector("#h_disp");
+  const tipoSel = () => m.querySelector("input[name=h_tipo]:checked").value;
+  const syncTipo = () => { const dp = tipoSel() === "disponible"; m.querySelector("#h_dest_box").hidden = dp; info.hidden = dp; m.querySelector("#h_nota").placeholder = dp ? "Ej.: para alumno nuevo B1" : "Ej.: cada dos semanas"; };
+  m.querySelectorAll("input[name=h_tipo]").forEach(r => r.onchange = syncTipo);
   const pinta = () => { const d = dests.find(x => x.tipo + ":" + x.id === dsel.value); const t = d ? d.alumnos.map(id => { const a = alumnadoIrene().find(x => x.id === id), f = textoFranjas(disponibilidadDe(id)); return f ? `${a ? a.nombre : "?"}: ${f}` : ""; }).filter(Boolean) : []; info.textContent = t.length ? "Disponibilidad · " + t.join(" · ") : ""; };
-  dsel.onchange = pinta; pinta();
-  const bo = m.querySelector("#h_borrar"); if (bo) bo.onclick = () => guardar([{ coleccion: "horarios", id: h.id, datos: null }], "Quitar del horario", "Clase quitada del horario.");
+  dsel.onchange = pinta; pinta(); syncTipo();
+  const bo = m.querySelector("#h_borrar"); if (bo) bo.onclick = () => guardar([{ coleccion: "horarios", id: h.id, datos: null }], "Quitar del horario", "Quitado del horario.");
   m.querySelector("#fh2").onsubmit = e => {
     e.preventDefault();
     const err = m.querySelector("#f_err"), fail = t => { err.textContent = t; err.hidden = false; };
-    if (!dsel.value) return fail("Esta profesora todavía no tiene alumnos asignados.");
+    const esDisp = tipoSel() === "disponible";
+    if (!esDisp && !dsel.value) return fail("Esta profesora todavía no tiene alumnos asignados. Puedes marcar un bloque «Disponible».");
     const ini = m.querySelector("#h_ini").value; if (!ini) return fail("Indica la hora de inicio.");
     const fin = mins(ini) + Number(m.querySelector("#h_dur").value); if (fin > 24 * 60) return fail("La clase no puede pasar de medianoche.");
-    const [tipo, id] = dsel.value.split(":");
-    const datos = { ...(h ? sinId(h) : { creadoEn: Date.now() }), profesorId: profId, dia: Number(m.querySelector("#h_dia").value), inicio: ini, fin: hhmmA(fin), destino: { tipo, id }, nota: m.querySelector("#h_nota").value.trim() };
-    guardar([{ coleccion: "horarios", id: h ? h.id : D.nuevoId("horarios", "ho"), nuevo, datos }], "Horario", nuevo ? "Clase colocada en el horario." : "Horario guardado.");
+    const [tipo, id] = (dsel.value || ":").split(":");
+    const datos = { ...(h ? sinId(h) : { creadoEn: Date.now() }), profesorId: profId, dia: Number(m.querySelector("#h_dia").value), inicio: ini, fin: hhmmA(fin),
+      tipo: esDisp ? "disponible" : "clase", destino: esDisp ? null : { tipo, id }, nota: m.querySelector("#h_nota").value.trim() };
+    guardar([{ coleccion: "horarios", id: h ? h.id : D.nuevoId("horarios", "ho"), nuevo, datos }], "Horario", nuevo ? (esDisp ? "Bloque disponible añadido." : "Clase colocada en el horario.") : "Horario guardado.");
   };
 }
 function formJornada(profId){
@@ -1973,15 +1989,23 @@ function conectarArrastreHorario(v){
         "Colocar en el horario", `${li.dataset.arrNombre}: ${DIAS[dest.dia].toLowerCase()} ${dest.inicio}.`);
     } });
   }));
+  v.querySelectorAll(".sinhora [data-arr-disp]").forEach(el => el.addEventListener("pointerdown", pd => {
+    if (pd.button !== 0) return;
+    arrastrar(el, pd, { nombre: "Disponible", dur: 60, agarre: 0, quitable: false, soltar: dest => {
+      if (!dest || dest === "lista") return;
+      guardar([{ coleccion: "horarios", id: D.nuevoId("horarios", "ho"), nuevo: true, datos: { profesorId: hProf, dia: dest.dia, inicio: dest.inicio, fin: hhmmA(mins(dest.inicio) + 60), tipo: "disponible", destino: null, nota: "", creadoEn: Date.now() } }],
+        "Bloque disponible", `Disponible: ${DIAS[dest.dia].toLowerCase()} ${dest.inicio}.`);
+    } });
+  }));
   v.querySelectorAll(".rj-bloque[data-horario]").forEach(bl => bl.addEventListener("pointerdown", pd => {
     if (pd.button !== 0) return;
     const h = (S.rincon.horarios || []).find(x => x.id === bl.dataset.horario); if (!h) return;
     const col = bl.closest(".rj-col"), px = Number(col.dataset.px), agarre = (pd.clientY - bl.getBoundingClientRect().top) / px;
     arrastrar(bl, pd, { nombre: bl.dataset.arrNombre || "Clase", dur: mins(h.fin) - mins(h.inicio), agarre, quitable: true, soltar: dest => {
       if (!dest) return;
-      if (dest === "lista") { guardar([{ coleccion: "horarios", id: h.id, datos: null }], "Quitar del horario", "Clase quitada del horario."); return; }
+      if (dest === "lista") { guardar([{ coleccion: "horarios", id: h.id, datos: null }], "Quitar del horario", esDisponible(h) ? "Bloque disponible quitado." : "Clase quitada del horario."); return; }
       if (dest.dia === h.dia && dest.inicio === h.inicio) return;
-      guardar([{ coleccion: "horarios", id: h.id, datos: { ...sinId(h), dia: dest.dia, inicio: dest.inicio, fin: hhmmA(mins(dest.inicio) + mins(h.fin) - mins(h.inicio)) } }], "Mover en el horario", `Movida a ${DIAS[dest.dia].toLowerCase()} ${dest.inicio}.`);
+      guardar([{ coleccion: "horarios", id: h.id, datos: { ...sinId(h), dia: dest.dia, inicio: dest.inicio, fin: hhmmA(mins(dest.inicio) + mins(h.fin) - mins(h.inicio)) } }], "Mover en el horario", `${esDisponible(h) ? "Disponible movido" : "Movida"} a ${DIAS[dest.dia].toLowerCase()} ${dest.inicio}.`);
     } });
   }));
 }
@@ -2471,7 +2495,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30f");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30g");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2490,7 +2514,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30f");
+    D = await import("./datos.js?v=2026-11-30g");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";

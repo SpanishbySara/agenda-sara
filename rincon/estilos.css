@@ -519,3 +519,9 @@ body.arrastrando, body.arrastrando *{cursor:grabbing!important;user-select:none!
 .horario-fs .rejilla{grid-template-columns:52px repeat(var(--dias),minmax(120px,1fr))}
 .horario-fs .rj-bloque b{font-size:.9rem}
 .horario-fs .rj-bloque small{font-size:.76rem}
+.rj-bloque.disponible{background:color-mix(in srgb,var(--c) 22%,var(--surface));outline:1.5px dashed var(--c);outline-offset:-2px}
+.rj-bloque.disponible b{color:#9C3E63}
+.bloque-disp{border-color:#D4789B;background:color-mix(in srgb,#D4789B 14%,var(--surface));margin-bottom:10px}
+.bloque-disp .asa{color:#D4789B}
+.bloque-disp small{color:var(--muted);font-size:.74rem}
+.punto-rosa{display:inline-block;width:10px;height:10px;border-radius:3px;background:#D4789B;margin-right:2px}
