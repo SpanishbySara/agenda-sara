@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30c";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30c";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30c";
+export const VERSION = "2026-11-30d";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30d";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30d";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -1788,7 +1788,7 @@ function rejilla({ dias, bloques, libres, vacioClic }){
     ${dias.map(d => `<div class="rj-col" style="height:${alto}px" data-dia="${d.dia}" data-desde="${desde}" data-px="${PX}"${vacioClic ? ' data-vacio="1"' : ""}>
       ${horas.slice(1, -1).map(h => `<i class="rj-linea" style="top:${(h - desde) * PX}px"></i>`).join("")}
       ${libres.filter(l => l.dia === d.dia).map(l => `<div class="rj-libre" style="top:${(l.ini - desde) * PX}px;height:${(l.fin - l.ini) * PX}px" title="Libre ${hhmmA(l.ini)}–${hhmmA(l.fin)}"><span>Libre · ${durTxt(l.fin - l.ini)}</span></div>`).join("")}
-      ${bloques.filter(b => b.dia === d.dia).map(b => `<div class="rj-bloque${b.aviso ? " aviso" : ""}" style="top:${(b.ini - desde) * PX}px;height:${Math.max(22, (b.fin - b.ini) * PX - 2)}px;--c:${b.color}" ${b.attrs || ""} title="${esc(hhmmA(b.ini) + "–" + hhmmA(b.fin) + " · " + b.titulo + (b.aviso ? " · " + b.aviso : ""))}"><b>${esc(b.titulo)}</b><small>${hhmmA(b.ini)}–${hhmmA(b.fin)}${b.sub ? " · " + esc(b.sub) : ""}</small>${b.aviso ? `<small class="rj-aviso">! ${esc(b.aviso)}</small>` : ""}</div>`).join("")}
+      ${bloques.filter(b => b.dia === d.dia).map(b => `<div class="rj-bloque${b.aviso ? " aviso" : ""}${b.clase === "prueba" ? " prueba" : ""}" style="top:${(b.ini - desde) * PX}px;height:${Math.max(22, (b.fin - b.ini) * PX - 2)}px;--c:${b.color}" ${b.attrs || ""} title="${esc(hhmmA(b.ini) + "–" + hhmmA(b.fin) + " · " + b.titulo + (b.aviso ? " · " + b.aviso : ""))}"><b>${esc(b.titulo)}</b><small>${hhmmA(b.ini)}–${hhmmA(b.fin)}${b.sub ? " · " + esc(b.sub) : ""}</small>${b.aviso ? `<small class="rj-aviso">! ${esc(b.aviso)}</small>` : ""}</div>`).join("")}
     </div>`).join("")}
   </div></div>`;
 }
@@ -1804,6 +1804,16 @@ function destinosDe(profId){
   return out.sort((x, y) => x.nombre.localeCompare(y.nombre, "es"));
 }
 const destinoDe = (profId, d) => destinosDe(profId).find(x => x.tipo === d.tipo && x.id === d.id) || null;
+/** Colores del horario por tipo de clase. */
+const COLOR_CLASE = { individual: "#B35B3A", pareja: "#626833", grupo: "#7D4E6E", prueba: "#C99A2E" };
+function claseDeDestino(dest){
+  if (!dest) return "individual";
+  if (dest.tipo === "alumno") return "individual";
+  const g = (S.rincon.grupos || []).find(x => x.id === dest.id);
+  if (g && g.estado === "prueba") return "prueba";
+  return g && g.tipo === "pareja" ? "pareja" : "grupo";
+}
+const leyendaClases = () => `<div class="leyenda-cl">${[["individual", "Individual"], ["pareja", "Pareja"], ["grupo", "Grupo"], ["prueba", "En prueba"]].map(([k, l]) => `<span class="${k === "prueba" ? "prueba" : ""}" style="--c:${COLOR_CLASE[k]}"><i></i>${l}</span>`).join("")}</div>`;
 /** Avisos de una clase colocada: se solapa con otra o cae fuera de la disponibilidad de algún alumno. */
 function avisoHorario(h, todas, dest){
   const i = mins(h.inicio), f = mins(h.fin);
@@ -1822,7 +1832,8 @@ function vHorarioCoord(){
   if (!profs.some(p => p.id === hProf)) hProf = profs[0].id;
   const hs = horariosDe(hProf), dests = destinosDe(hProf), jornada = jornadaDe(hProf);
   const bloques = hs.map(h => { const d = destinoDe(hProf, h.destino);
-    return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: d ? d.nombre : "(ya no está con esta profesora)", sub: d ? d.sub : "", color: colorProf(hProf), attrs: `data-horario="${esc(h.id)}" data-arr-nombre="${esc(d ? d.nombre : "")}"`, aviso: d ? avisoHorario(h, hs, d) : "revisa esta clase" }; });
+    const tipoCl = claseDeDestino(h.destino);
+    return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: d ? d.nombre : "(ya no está con esta profesora)", sub: d ? d.sub + (tipoCl === "prueba" ? " · en prueba" : "") : "", color: COLOR_CLASE[tipoCl], clase: tipoCl, attrs: `data-horario="${esc(h.id)}" data-arr-nombre="${esc(d ? d.nombre : "")}"`, aviso: d ? avisoHorario(h, hs, d) : "revisa esta clase" }; });
   const libres = huecosLibres(jornada, bloques);
   const sinHora = dests.filter(d => !hs.some(h => h.destino && h.destino.tipo === d.tipo && h.destino.id === d.id));
   const dias = [1, 2, 3, 4, 5, 6, 7].filter(dia => dia <= 5 || hs.some(h => h.dia === dia) || jornada.some(j => j.dia === dia)).map(dia => ({ dia, etiqueta: DIAS_C[dia] }));
@@ -1831,12 +1842,12 @@ function vHorarioCoord(){
   ${headCoord("Horarios", "Coloca a los alumnos, parejas y grupos de cada profesora y mira sus horas libres. Pulsa un hueco para colocar una clase o una clase para moverla. Horas de España.",
     puedeEscribir() ? `<div class="headside"><button class="btn" type="button" id="jornadaBtn">Horario de trabajo</button><button class="btn primary oliva" type="button" id="colocar">+ Colocar clase</button></div>` : "")}
   <div class="tools"><div class="seg profes" role="group" aria-label="Profesora">${profs.map(p => `<button type="button" data-hprof="${p.id}" aria-pressed="${hProf === p.id}" style="--pc:${colorProf(p.id)}"><i></i>${esc(p.nombre)}</button>`).join("")}</div>
-    <span class="muted" style="font-size:.85rem">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres a la semana</span></div>
+    <span class="muted" style="font-size:.85rem">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres a la semana</span>${leyendaClases()}</div>
   <div class="horario-cols">
     ${rejilla({ dias, bloques, libres, vacioClic: puedeEscribir() })}
     <aside class="sinhora"><h3>Sin hora asignada <span class="muted">(${sinHora.length})</span></h3>
       <p class="muted" style="font-size:.78rem;margin:0 0 8px">Arrástralos al horario. Para quitar una clase del horario, arrástrala aquí.</p>
-      ${sinHora.length ? `<ul>${sinHora.map(d => `<li class="arrastrable" data-arr-dest="${d.tipo}:${d.id}" data-arr-nombre="${esc(d.nombre)}"><span class="asa" aria-hidden="true">⋮⋮</span><button class="link" type="button" data-colocar="${d.tipo}:${d.id}">${esc(d.nombre)}</button><small>${esc(d.sub)}${(() => { const t = d.alumnos.map(id => textoFranjas(disponibilidadDe(id))).filter(Boolean)[0]; return t ? " · " + esc(t) : ""; })()}</small></li>`).join("")}</ul>` : `<p class="empty">Todo colocado.</p>`}
+      ${sinHora.length ? `<ul>${sinHora.map(d => `<li class="arrastrable" data-arr-dest="${d.tipo}:${d.id}" data-arr-nombre="${esc(d.nombre)}"><span class="asa" aria-hidden="true" style="color:${COLOR_CLASE[claseDeDestino(d)]}">⋮⋮</span><button class="link" type="button" data-colocar="${d.tipo}:${d.id}">${esc(d.nombre)}</button><small>${esc(d.sub)}${(() => { const t = d.alumnos.map(id => textoFranjas(disponibilidadDe(id))).filter(Boolean)[0]; return t ? " · " + esc(t) : ""; })()}</small></li>`).join("")}</ul>` : `<p class="empty">Todo colocado.</p>`}
     </aside>
   </div>`;
 }
@@ -2431,7 +2442,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30c");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30d");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2450,7 +2461,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30c");
+    D = await import("./datos.js?v=2026-11-30d");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";

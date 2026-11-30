@@ -495,3 +495,8 @@ body.arrastrando, body.arrastrando *{cursor:grabbing!important;user-select:none!
 .arr-fantasma small{color:var(--oliva);font-weight:600}
 .rj-col.rj-destino{background:color-mix(in srgb,var(--oliva) 8%,transparent)}
 .sinhora.rj-destino{outline:2px dashed var(--urgent);outline-offset:-4px}
+.leyenda-cl{display:inline-flex;flex-wrap:wrap;gap:6px 14px;font-size:.8rem;color:var(--ink);margin-left:auto}
+.leyenda-cl span{display:inline-flex;align-items:center;gap:6px}
+.leyenda-cl i{width:14px;height:12px;border-radius:3px;background:color-mix(in srgb,var(--c) 35%,var(--surface));box-shadow:inset 3px 0 0 var(--c)}
+.leyenda-cl .prueba i{outline:1.5px dashed var(--c);outline-offset:-1px}
+.rj-bloque.prueba{outline:1.5px dashed var(--c);outline-offset:-2px}
