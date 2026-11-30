@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30g";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30g";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30g";
+export const VERSION = "2026-11-30h";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30h";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30h";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -1789,7 +1789,7 @@ function rejilla({ dias, bloques, libres, vacioClic, altoDisponible }){
     ${dias.map(d => `<div class="rj-col" style="height:${alto}px" data-dia="${d.dia}" data-desde="${desde}" data-px="${PX}"${vacioClic ? ' data-vacio="1"' : ""}>
       ${horas.slice(1, -1).map(h => `<i class="rj-linea" style="top:${(h - desde) * PX}px"></i>`).join("")}
       ${libres.filter(l => l.dia === d.dia).map(l => `<div class="rj-libre" style="top:${(l.ini - desde) * PX}px;height:${(l.fin - l.ini) * PX}px" title="Libre ${hhmmA(l.ini)}–${hhmmA(l.fin)}"><span>Libre · ${durTxt(l.fin - l.ini)}</span></div>`).join("")}
-      ${bloques.filter(b => b.dia === d.dia).map(b => `<div class="rj-bloque${b.aviso ? " aviso" : ""}${b.clase === "prueba" ? " prueba" : ""}${b.clase === "disponible" ? " disponible" : ""}" style="top:${(b.ini - desde) * PX}px;height:${Math.max(22, (b.fin - b.ini) * PX - 2)}px;--c:${b.color}" ${b.attrs || ""} title="${esc(hhmmA(b.ini) + "–" + hhmmA(b.fin) + " · " + b.titulo + (b.aviso ? " · " + b.aviso : ""))}"><b>${esc(b.titulo)}</b><small>${hhmmA(b.ini)}–${hhmmA(b.fin)}${b.sub ? " · " + esc(b.sub) : ""}</small>${b.aviso ? `<small class="rj-aviso">! ${esc(b.aviso)}</small>` : ""}</div>`).join("")}
+      ${bloques.filter(b => b.dia === d.dia).map(b => `<div class="rj-bloque${b.aviso ? " aviso" : ""}${b.clase === "prueba" ? " prueba" : ""}${b.clase === "disponible" ? " disponible" : ""}" style="top:${(b.ini - desde) * PX}px;height:${Math.max(22, (b.fin - b.ini) * PX - 2)}px;--c:${b.color}" ${b.attrs || ""} title="${esc(hhmmA(b.ini) + "–" + hhmmA(b.fin) + " · " + b.titulo + (b.aviso ? " · " + b.aviso : ""))}"><b>${esc(b.titulo)}</b><small>${hhmmA(b.ini)}–${hhmmA(b.fin)}${b.sub ? " · " + esc(b.sub) : ""}</small>${b.aviso ? `<small class="rj-aviso">! ${esc(b.aviso)}</small>` : ""}${b.quitar ? `<button type="button" class="rj-x" data-quitar-h="${esc(b.quitar)}" aria-label="Quitar del horario" title="Quitar del horario">✕</button>` : ""}</div>`).join("")}
     </div>`).join("")}
   </div></div>`;
 }
@@ -1848,10 +1848,10 @@ function vHorarioCoord(){
   if (!profs.some(p => p.id === hProf)) hProf = profs[0].id;
   const hs = horariosDe(hProf), dests = destinosDe(hProf), jornada = jornadaDe(hProf);
   const bloques = hs.map(h => {
-    if (esDisponible(h)) return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: "Disponible", sub: h.nota || "", color: COLOR_CLASE.disponible, clase: "disponible", attrs: `data-horario="${esc(h.id)}" data-arr-nombre="Disponible"`, aviso: "" };
+    if (esDisponible(h)) return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: "Disponible", sub: h.nota || "", color: COLOR_CLASE.disponible, clase: "disponible", attrs: `data-horario="${esc(h.id)}" data-arr-nombre="Disponible"`, aviso: "", quitar: puedeEscribir() ? h.id : "" };
     const d = destinoDe(hProf, h.destino);
     const tipoCl = claseDeDestino(h.destino);
-    return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: d ? d.nombre : "(ya no está con esta profesora)", sub: d ? d.sub + (tipoCl === "prueba" ? " · en prueba" : "") : "", color: COLOR_CLASE[tipoCl], clase: tipoCl, attrs: `data-horario="${esc(h.id)}" data-arr-nombre="${esc(d ? d.nombre : "")}"`, aviso: d ? avisoHorario(h, hs, d) : "revisa esta clase" }; });
+    return { dia: h.dia, ini: mins(h.inicio), fin: mins(h.fin), titulo: d ? d.nombre : "(ya no está con esta profesora)", sub: d ? d.sub + (tipoCl === "prueba" ? " · en prueba" : "") : "", color: COLOR_CLASE[tipoCl], clase: tipoCl, attrs: `data-horario="${esc(h.id)}" data-arr-nombre="${esc(d ? d.nombre : "")}"`, aviso: d ? avisoHorario(h, hs, d) : "revisa esta clase", quitar: puedeEscribir() ? h.id : "" }; });
   const libres = huecosLibres(jornada, bloques);
   const sinHora = dests.filter(d => !hs.some(h => h.destino && h.destino.tipo === d.tipo && h.destino.id === d.id));
   const disp = bloques.filter(b => b.clase === "disponible"), dispMin = disp.reduce((t, b) => t + b.fin - b.ini, 0);
@@ -1861,7 +1861,7 @@ function vHorarioCoord(){
   if (horarioFS) return envolverFS(`Horario · ${esc(nombreProf(hProf))}`, `<span class="muted">${resumenH}</span>${leyendaClases()}`,
     rejilla({ dias, bloques, libres, vacioClic: puedeEscribir(), altoDisponible: altoFS() }));
   return `${aviso()}
-  ${headCoord("Horarios", "Coloca a los alumnos, parejas y grupos de cada profesora y mira sus horas libres. Pulsa un hueco para colocar una clase o una clase para moverla. Horas de España.",
+  ${headCoord("Horarios", "Coloca a los alumnos, parejas y grupos de cada profesora y mira sus horas libres. Arrastra los bloques para moverlos o devuélvelos a la lista para quitarlos (también con la ✕). Pulsa un bloque para cambiar día, hora o duración. Horas de España.",
     `<div class="headside">${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaBtn">Horario de trabajo</button><button class="btn primary oliva" type="button" id="colocar">+ Colocar</button>` : ""}</div>`)}
   <div class="tools"><div class="seg profes" role="group" aria-label="Profesora">${profs.map(p => `<button type="button" data-hprof="${p.id}" aria-pressed="${hProf === p.id}" style="--pc:${colorProf(p.id)}"><i></i>${esc(p.nombre)}</button>`).join("")}</div>
     <span class="muted" style="font-size:.85rem">${resumenH} a la semana</span>${leyendaClases()}</div>
@@ -1938,7 +1938,7 @@ let arrFin = 0;   // para no abrir el formulario justo después de soltar
  */
 function arrastrar(el, pd, op){
   const tactil = pd.pointerType === "touch", x0 = pd.clientX, y0 = pd.clientY;
-  let activo = false, timer = null, fantasma = null, destino = null, colAct = null;
+  let activo = false, timer = null, fantasma = null, destino = null, colAct = null, ultimo = null, raf = 0;
   const bloquearScroll = e => { if (activo) e.preventDefault(); };
   const empezar = () => {
     activo = true; document.body.classList.add("arrastrando");
@@ -1948,7 +1948,7 @@ function arrastrar(el, pd, op){
     mover(pd);
   };
   const limpiar = () => {
-    clearTimeout(timer);
+    clearTimeout(timer); cancelAnimationFrame(raf); raf = 0;
     document.removeEventListener("pointermove", alMover); document.removeEventListener("pointerup", alSoltar); document.removeEventListener("pointercancel", cancelar);
     document.removeEventListener("touchmove", bloquearScroll);
     document.body.classList.remove("arrastrando"); if (fantasma) fantasma.remove();
@@ -1969,9 +1969,16 @@ function arrastrar(el, pd, op){
     } else if (lista && op.quitable) { colAct = null; destino = "lista"; fantasma.querySelector("small").textContent = "Quitar del horario"; }
     else { colAct = null; destino = null; fantasma.querySelector("small").textContent = ""; }
   };
+  // desplazar la página sola al acercarse al borde (para llegar a horas de abajo o volver a la lista)
+  const autoScroll = () => {
+    raf = 0; if (!activo || !ultimo) return;
+    const m = 70, h = window.innerHeight, y = ultimo.clientY;
+    const v = y < m ? -Math.ceil((m - y) / 4) : y > h - m ? Math.ceil((y - (h - m)) / 4) : 0;
+    if (v) { window.scrollBy(0, v); mover(ultimo); raf = requestAnimationFrame(autoScroll); }
+  };
   const alMover = e => {
     if (!activo) { const d = Math.hypot(e.clientX - x0, e.clientY - y0); if (tactil) { if (d > 8) limpiar(); return; } if (d < 5) return; empezar(); }
-    e.preventDefault(); mover(e);
+    e.preventDefault(); ultimo = { clientX: e.clientX, clientY: e.clientY }; mover(e); if (!raf) raf = requestAnimationFrame(autoScroll);
   };
   const alSoltar = () => { const era = activo; limpiar(); if (!era) return; arrFin = Date.now(); op.soltar(destino); };
   const cancelar = () => { limpiar(); };
@@ -1997,8 +2004,14 @@ function conectarArrastreHorario(v){
         "Bloque disponible", `Disponible: ${DIAS[dest.dia].toLowerCase()} ${dest.inicio}.`);
     } });
   }));
+  v.querySelectorAll("[data-quitar-h]").forEach(x => {
+    x.addEventListener("pointerdown", e => e.stopPropagation());
+    x.onclick = e => { e.stopPropagation(); const h = (S.rincon.horarios || []).find(y => y.id === x.dataset.quitarH); if (!h) return;
+      const nom = x.closest(".rj-bloque").dataset.arrNombre || "este bloque";
+      if (confirm(`¿Quitar «${nom}» (${DIAS[h.dia].toLowerCase()} ${h.inicio}) del horario?`)) guardar([{ coleccion: "horarios", id: h.id, datos: null }], "Quitar del horario", esDisponible(h) ? "Bloque disponible quitado." : "Quitado del horario."); };
+  });
   v.querySelectorAll(".rj-bloque[data-horario]").forEach(bl => bl.addEventListener("pointerdown", pd => {
-    if (pd.button !== 0) return;
+    if (pd.button !== 0 || pd.target.closest(".rj-x")) return;
     const h = (S.rincon.horarios || []).find(x => x.id === bl.dataset.horario); if (!h) return;
     const col = bl.closest(".rj-col"), px = Number(col.dataset.px), agarre = (pd.clientY - bl.getBoundingClientRect().top) / px;
     arrastrar(bl, pd, { nombre: bl.dataset.arrNombre || "Clase", dur: mins(h.fin) - mins(h.inicio), agarre, quitable: true, soltar: dest => {
@@ -2495,7 +2508,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30g");
+    const { agendaDemo } = await import("./demo.js?v=2026-11-30h");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2514,7 +2527,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30g");
+    D = await import("./datos.js?v=2026-11-30h");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";

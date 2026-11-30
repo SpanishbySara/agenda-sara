@@ -525,3 +525,11 @@ body.arrastrando, body.arrastrando *{cursor:grabbing!important;user-select:none!
 .bloque-disp .asa{color:#D4789B}
 .bloque-disp small{color:var(--muted);font-size:.74rem}
 .punto-rosa{display:inline-block;width:10px;height:10px;border-radius:3px;background:#D4789B;margin-right:2px}
+.rj-bloque[data-horario],.sinhora .arrastrable{touch-action:none}
+.rj-x{position:absolute;top:2px;right:2px;width:20px;height:20px;border:0;border-radius:6px;background:color-mix(in srgb,var(--surface) 85%,transparent);color:var(--muted);font-size:.7rem;line-height:20px;padding:0;cursor:pointer;opacity:.55}
+.rj-bloque:hover .rj-x,.rj-x:focus-visible{opacity:1}
+.rj-x:hover{background:var(--urgent);color:#fff}
+@media (hover:none){.rj-x{opacity:.9}}
+.rj-bloque[data-horario] b{padding-right:16px}
+.horario-cols>.sinhora{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto}
+@media (max-width:1100px){ .horario-cols>.sinhora{position:static;max-height:none} }
