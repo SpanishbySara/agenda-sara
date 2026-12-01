@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-11-30r";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-11-30r";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-11-30r";
+export const VERSION = "2026-12-01a";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-01a";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-01a";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -1923,21 +1923,21 @@ function vHorarioCoord(propio){
   const sinHora = dests.filter(d => pasaPrivDest(d) && !colocado(d.tipo, d.id) && !(d.grupoId && colocado("grupo", d.grupoId)));
   const disp = bloques.filter(b => b.clase === "disponible"), dispMin = disp.reduce((t, b) => t + b.fin - b.ini, 0);
   const dias = [1, 2, 3, 4, 5, 6, 7].filter(dia => dia <= 5 || hs.some(h => h.dia === dia) || jornada.some(j => j.dia === dia)).map(dia => ({ dia, etiqueta: DIAS_C[dia] }));
-  const libreTotal = libres.reduce((t, l) => t + l.fin - l.ini, 0), ocupado = bloques.filter(b => b.clase !== "disponible").reduce((t, b) => t + b.fin - b.ini, 0);
-  const resumenH = `${durTxt(ocupado)} de clase${dispMin ? ` · ${durTxt(dispMin)} disponibles` : ""} · ${durTxt(libreTotal)} libres`;
+  const ocupado = bloques.filter(b => b.clase !== "disponible").reduce((t, b) => t + b.fin - b.ini, 0);
+  const resumenH = `${durTxt(ocupado)} de clase${dispMin ? ` · ${durTxt(dispMin)} disponibles` : ""}`;
   if (horarioFS) return envolverFS(propio ? "Mi horario fijo" : `Horario · ${esc(nombreProf(pid))}`, `${botonDeshacer()}<span class="muted">${resumenH}</span>${leyendaClases()}`,
-    rejilla({ dias, bloques, libres, vacioClic: puedeEscribir(), altoDisponible: altoFS() }));
+    rejilla({ dias, bloques, libres: [], vacioClic: puedeEscribir(), altoDisponible: altoFS() }));
   return `${aviso()}
-  ${propio ? head("Mi espacio de profe", "Mi horario", "Tu horario fijo semanal: coloca a tus alumnos, parejas y grupos, márcate huecos «Disponible», muévelos o devuélvelos a la lista. No cambia tu agenda. Horas de España.", `<div class="headside">${botonDeshacer()}${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaYo">Mi horario de trabajo</button><button class="btn primary" type="button" id="colocar">+ Colocar</button>` : ""}</div>`, "var(--burdeos)") : headCoord("Horarios", "Coloca a los alumnos, parejas y grupos de cada profesora y mira sus horas libres. Arrastra los bloques para moverlos o devuélvelos a la lista para quitarlos (también con la ✕). Pulsa un bloque para cambiar día, hora o duración. Horas de España.",
-    `<div class="headside">${botonDeshacer()}${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaBtn">Horario de trabajo</button><button class="btn primary oliva" type="button" id="colocar">+ Colocar</button>` : ""}</div>`)}
+  ${propio ? head("Mi espacio de profe", "Mi horario", "Tu horario fijo semanal: coloca a tus alumnos, parejas y grupos, márcate huecos «Disponible», muévelos o devuélvelos a la lista. No cambia tu agenda. Horas de España.", `<div class="headside">${botonDeshacer()}${botonFS()}${puedeEscribir() ? `<button class="btn primary" type="button" id="colocar">+ Colocar</button>` : ""}</div>`, "var(--burdeos)") : headCoord("Horarios", "Coloca a los alumnos, parejas y grupos de cada profesora y sus bloques «Disponible». Arrastra los bloques para moverlos o devuélvelos a la lista para quitarlos (también con la ✕). Pulsa un bloque para cambiar día, hora o duración. Horas de España.",
+    `<div class="headside">${botonDeshacer()}${botonFS()}${puedeEscribir() ? `<button class="btn primary oliva" type="button" id="colocar">+ Colocar</button>` : ""}</div>`)}
   <div class="tools">${propio ? selectorMH() : `<div class="seg profes" role="group" aria-label="Profesora">${profs.map(p => `<button type="button" data-hprof="${p.id}" aria-pressed="${hProf === p.id}" style="--pc:${colorProf(p.id)}"><i></i>${esc(p.nombre)}</button>`).join("")}</div>`}
     <span class="muted" style="font-size:.85rem">${resumenH} a la semana</span>${leyendaClases()}</div>
   <div class="horario-cols">
-    ${rejilla({ dias, bloques, libres, vacioClic: puedeEscribir() })}
+    ${rejilla({ dias, bloques, libres: [], vacioClic: puedeEscribir() })}
     <aside class="sinhora"><h3>Sin hora asignada <span class="muted">(${sinHora.length})</span></h3>
       <p class="muted" style="font-size:.78rem;margin:0 0 8px">Arrástralos al horario. Para quitar una clase del horario, arrástrala aquí.</p>
       ${puedeEscribir() ? `<div class="arrastrable bloque-disp" data-arr-disp="1" data-arr-nombre="Disponible"><span class="asa" aria-hidden="true">⋮⋮</span><b>Bloque disponible</b><small>Arrástralo para marcar un hueco para un alumno</small></div>` : ""}
-      ${sinHora.length ? `<ul>${sinHora.map(d => `<li class="arrastrable" data-arr-dest="${d.tipo}:${d.id}" data-arr-nombre="${esc(d.nombre)}"><span class="asa" aria-hidden="true" style="color:${COLOR_CLASE[claseDeDestino(d)]}">⋮⋮</span><button class="link" type="button" data-colocar="${d.tipo}:${d.id}">${esc(d.nombre)}</button><small>${esc(d.sub)}${(() => { const t = d.alumnos.map(id => textoFranjas(disponibilidadDe(id))).filter(Boolean)[0]; return t ? " · " + esc(t) : ""; })()}</small></li>`).join("")}</ul>` : `<p class="empty">Todo colocado.</p>`}
+      ${sinHora.length ? `<ul>${sinHora.map(d => `<li class="arrastrable" data-arr-dest="${d.tipo}:${d.id}" data-arr-nombre="${esc(d.nombre)}"><span class="asa" aria-hidden="true" style="color:${COLOR_CLASE[claseDeDestino(d)]}">⋮⋮</span><button class="link" type="button" data-colocar="${d.tipo}:${d.id}">${esc(d.nombre)}</button></li>`).join("")}</ul>` : `<p class="empty">Todo colocado.</p>`}
     </aside>
   </div>`;
 }
@@ -1966,7 +1966,7 @@ function formHorario(profId, h, preset = {}){
   const tipoSel = () => m.querySelector("input[name=h_tipo]:checked").value;
   const syncTipo = () => { const dp = tipoSel() === "disponible"; m.querySelector("#h_dest_box").hidden = dp; info.hidden = dp; m.querySelector("#h_nota").placeholder = dp ? "Ej.: para alumno nuevo B1" : "Ej.: cada dos semanas"; };
   m.querySelectorAll("input[name=h_tipo]").forEach(r => r.onchange = syncTipo);
-  const pinta = () => { const d = dests.find(x => x.tipo + ":" + x.id === dsel.value); const t = d ? d.alumnos.map(id => { const a = alumnadoIrene().find(x => x.id === id), f = textoFranjas(disponibilidadDe(id)); return f ? `${a ? a.nombre : "?"}: ${f}` : ""; }).filter(Boolean) : []; info.textContent = t.length ? "Disponibilidad · " + t.join(" · ") : ""; };
+  const pinta = () => { const d = dests.find(x => x.tipo + ":" + x.id === dsel.value); const t = d ? d.alumnos.map(id => { const a = alumnadoIrene().find(x => x.id === id), f = textoFranjas(disponibilidadDe(id)); return f ? `${a ? a.nombre : "?"}: ${f}` : ""; }).filter(Boolean) : []; info.textContent = ""; void t; };
   const fueraBox = m.querySelector("#h_fuera");
   const pintaFuera = () => { const d = dests.find(x => x.tipo + ":" + x.id === dsel.value), ini = m.querySelector("#h_ini").value;
     const fu = tipoSel() === "clase" && d && ini ? fueraDisp(d, Number(m.querySelector("#h_dia").value), mins(ini), mins(ini) + Number(m.querySelector("#h_dur").value)) : [];
@@ -2124,17 +2124,17 @@ function vMiHorario(){
   });
   const jornada = jornadaDe(YO), libres = huecosLibres(jornada, bloques);
   const usados = dias.filter(d => d.dia <= 5 || bloques.some(b => b.dia === d.dia) || jornada.some(j => j.dia === d.dia));
-  const libreTotal = libres.reduce((t, l) => t + l.fin - l.ini, 0), ocupado = bloques.reduce((t, b) => t + b.fin - b.ini, 0);
+  const ocupado = bloques.reduce((t, b) => t + b.fin - b.ini, 0);
   const fin = new Date(lunes); fin.setDate(fin.getDate() + 6);
   if (horarioFS) return envolverFS(`Mi horario · ${lunes.getDate()} ${MN[lunes.getMonth()].slice(0, 3)} – ${fin.getDate()} ${MN[fin.getMonth()].slice(0, 3)}`,
-    `<div class="monthnav"><button class="iconbtn" type="button" data-sem="-1" aria-label="Semana anterior">${ic("left")}</button><button class="iconbtn" type="button" data-sem="1" aria-label="Semana siguiente">${ic("right")}</button></div><span class="muted">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres</span>`,
-    rejilla({ dias: usados, bloques, libres, vacioClic: false, altoDisponible: altoFS() }));
+    `<div class="monthnav"><button class="iconbtn" type="button" data-sem="-1" aria-label="Semana anterior">${ic("left")}</button><button class="iconbtn" type="button" data-sem="1" aria-label="Semana siguiente">${ic("right")}</button></div><span class="muted">${durTxt(ocupado)} de clase</span>`,
+    rejilla({ dias: usados, bloques, libres: [], vacioClic: false, altoDisponible: altoFS() }));
   return `${aviso()}
-  ${head("Mi espacio de profe", "Mi horario", "Tu semana tal y como está en tu agenda (solo se lee), con tus horas libres en verde dentro de tu horario de trabajo. Horas de España.", `<div class="headside">${botonFS()}${puedeEscribir() ? `<button class="btn" type="button" id="jornadaYo">Mi horario de trabajo</button>` : ""}</div>`, "var(--burdeos)")}
+  ${head("Mi espacio de profe", "Mi horario", "Tu semana tal y como está en tu agenda (solo se lee). Horas de España.", `<div class="headside">${botonFS()}</div>`, "var(--burdeos)")}
   <div class="tools">${selectorMH()}<div class="monthnav"><button class="iconbtn" type="button" data-sem="-1" aria-label="Semana anterior">${ic("left")}</button><b>${lunes.getDate()} ${MN[lunes.getMonth()].slice(0, 3)} – ${fin.getDate()} ${MN[fin.getMonth()].slice(0, 3)}</b><button class="iconbtn" type="button" data-sem="1" aria-label="Semana siguiente">${ic("right")}</button></div>
     ${semanaMH ? `<button class="link" type="button" data-sem="0">Esta semana</button>` : ""}
-    <span class="muted" style="font-size:.85rem">${durTxt(ocupado)} de clase · ${durTxt(libreTotal)} libres</span></div>
-  ${rejilla({ dias: usados, bloques, libres, vacioClic: false })}`;
+    <span class="muted" style="font-size:.85rem">${durTxt(ocupado)} de clase</span></div>
+  ${rejilla({ dias: usados, bloques, libres: [], vacioClic: false })}`;
 }
 
 /* ================= ausencias (vacaciones, no puede dar clase…) ================= */
@@ -2660,7 +2660,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-11-30r");
+    const { agendaDemo } = await import("./demo.js?v=2026-12-01a");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2679,7 +2679,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-11-30r");
+    D = await import("./datos.js?v=2026-12-01a");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
