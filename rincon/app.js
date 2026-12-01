@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-01a";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-01a";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-01a";
+export const VERSION = "2026-12-01b";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-01b";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-01b";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -1920,7 +1920,10 @@ function vHorarioCoord(propio){
   const libres = huecosLibres(jornada, bloques);
   const colocado = (tipo, id) => hs.some(h => h.destino && h.destino.tipo === tipo && h.destino.id === id);
   // los alumnos de una pareja o grupo ya colocado no salen sueltos en la lista (se pueden elegir igualmente en «+ Colocar»)
-  const sinHora = dests.filter(d => pasaPrivDest(d) && !colocado(d.tipo, d.id) && !(d.grupoId && colocado("grupo", d.grupoId)));
+  // los alumnos que ya están en una pareja o grupo no salen sueltos en la lista (si hace falta, se eligen en «+ Colocar»)
+  const ocultos = new Set((profById(pid) || {}).ocultosHorario || []);
+  const pendientes = dests.filter(d => pasaPrivDest(d) && !d.grupoId && !colocado(d.tipo, d.id));
+  const sinHora = pendientes.filter(d => !ocultos.has(d.tipo + ":" + d.id)), ocultosL = pendientes.filter(d => ocultos.has(d.tipo + ":" + d.id));
   const disp = bloques.filter(b => b.clase === "disponible"), dispMin = disp.reduce((t, b) => t + b.fin - b.ini, 0);
   const dias = [1, 2, 3, 4, 5, 6, 7].filter(dia => dia <= 5 || hs.some(h => h.dia === dia) || jornada.some(j => j.dia === dia)).map(dia => ({ dia, etiqueta: DIAS_C[dia] }));
   const ocupado = bloques.filter(b => b.clase !== "disponible").reduce((t, b) => t + b.fin - b.ini, 0);
@@ -1937,7 +1940,8 @@ function vHorarioCoord(propio){
     <aside class="sinhora"><h3>Sin hora asignada <span class="muted">(${sinHora.length})</span></h3>
       <p class="muted" style="font-size:.78rem;margin:0 0 8px">Arrástralos al horario. Para quitar una clase del horario, arrástrala aquí.</p>
       ${puedeEscribir() ? `<div class="arrastrable bloque-disp" data-arr-disp="1" data-arr-nombre="Disponible"><span class="asa" aria-hidden="true">⋮⋮</span><b>Bloque disponible</b><small>Arrástralo para marcar un hueco para un alumno</small></div>` : ""}
-      ${sinHora.length ? `<ul>${sinHora.map(d => `<li class="arrastrable" data-arr-dest="${d.tipo}:${d.id}" data-arr-nombre="${esc(d.nombre)}"><span class="asa" aria-hidden="true" style="color:${COLOR_CLASE[claseDeDestino(d)]}">⋮⋮</span><button class="link" type="button" data-colocar="${d.tipo}:${d.id}">${esc(d.nombre)}</button></li>`).join("")}</ul>` : `<p class="empty">Todo colocado.</p>`}
+      ${sinHora.length ? `<ul>${sinHora.map(d => `<li class="arrastrable" data-arr-dest="${d.tipo}:${d.id}" data-arr-nombre="${esc(d.nombre)}"><span class="asa" aria-hidden="true" style="color:${COLOR_CLASE[claseDeDestino(d)]}">⋮⋮</span><button class="link" type="button" data-colocar="${d.tipo}:${d.id}">${esc(d.nombre)}</button>${puedeEscribir() ? `<button type="button" class="sh-x" data-ocultar="${d.tipo}:${d.id}" aria-label="Quitar de la lista" title="Quitar de la lista">✕</button>` : ""}</li>`).join("")}</ul>` : `<p class="empty">Todo colocado.</p>`}
+      ${ocultosL.length ? `<details class="ocultos"><summary>Quitados de la lista (${ocultosL.length})</summary><ul>${ocultosL.map(d => `<li><span>${esc(d.nombre)}</span>${puedeEscribir() ? `<button type="button" class="link" data-mostrar="${d.tipo}:${d.id}">Volver a mostrar</button>` : ""}</li>`).join("")}</ul></details>` : ""}
     </aside>
   </div>`;
 }
@@ -2571,6 +2575,11 @@ function pintar(){
   v.querySelectorAll("[data-horario]").forEach(el => el.onclick = e => { e.stopPropagation(); if (Date.now() - arrFin < 300) return; const h = (S.rincon.horarios || []).find(x => x.id === el.dataset.horario); if (h && puedeEscribir()) formHorario(h.profesorId, h); });
   const fon = v.querySelector("#fsOn"); if (fon) fon.onclick = entrarFS;
   const dbt = v.querySelector("#deshacerBtn"); if (dbt) dbt.onclick = deshacer;
+  const cambiarOcultos = (clave, ocultar) => { const pid = profVista(), base = baseInicial(), p = profById(pid), pre = base.find(c => c.coleccion === "profesores" && c.id === pid);
+    const datos = { ...(pre ? pre.datos : sinId(p)) }, set = new Set(datos.ocultosHorario || []); ocultar ? set.add(clave) : set.delete(clave); datos.ocultosHorario = [...set];
+    guardar([...base.filter(c => c !== pre), { coleccion: "profesores", id: pid, nuevo: !!pre, datos }], ocultar ? "Quitar de la lista del horario" : "Volver a mostrar en la lista", ocultar ? "Quitado de la lista." : "Vuelve a la lista."); };
+  v.querySelectorAll("[data-ocultar]").forEach(b => { b.addEventListener("pointerdown", e => e.stopPropagation()); b.onclick = e => { e.stopPropagation(); cambiarOcultos(b.dataset.ocultar, true); }; });
+  v.querySelectorAll("[data-mostrar]").forEach(b => b.onclick = () => cambiarOcultos(b.dataset.mostrar, false));
   const foff = v.querySelector("#fsOff"); if (foff) foff.onclick = salirFS;
   conectarArrastreHorario(v);
   v.querySelectorAll(".rj-col[data-vacio]").forEach(col => col.onclick = e => {
@@ -2660,7 +2669,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-12-01a");
+    const { agendaDemo } = await import("./demo.js?v=2026-12-01b");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2679,7 +2688,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-01a");
+    D = await import("./datos.js?v=2026-12-01b");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
