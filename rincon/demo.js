@@ -33,3 +33,22 @@ export function agendaDemo(hoy = new Date()){
   items.push({ id: "demo-t", kind: "todo", date: key(hoy), text: "Corregir redacciones", done: false });
   return items;
 }
+
+/** Material de ejemplo para «Creación de material» en el modo demostración. */
+export function materialDemo(){
+  const u = (numero, titulo, estado, gramatica, vocabulario, extra = {}) => ({ id: "un_demo" + numero, curso: "principiante", numero, titulo, estado, gramatica, vocabulario,
+    objetivos: extra.objetivos || "", funciones: "", cultura: extra.cultura || "", actividades: extra.actividades || "", ideas: "", canva: extra.canva || "", creadoEn: 0 });
+  return {
+    unidades: [
+      u(1, "¡Hola! ¿Qué tal?", "terminada", "Pronombres personales\nVerbo ser\nVerbo llamarse", "Saludos y despedidas\nNúmeros 0-20\nPaíses y nacionalidades",
+        { objetivos: "Saludar y despedirse\nPresentarse y decir de dónde eres", actividades: "Rueda de presentaciones\nBingo de números", canva: "https://www.canva.com/" }),
+      u(2, "Mi familia", "terminada", "Verbo tener\nPosesivos\nConcordancia de género y número", "La familia\nAdjetivos de descripción física", { objetivos: "Hablar de la familia", actividades: "Árbol genealógico" }),
+      u(3, "Mi casa", "proceso", "Hay / está\nVerbo estar", "Partes de la casa\nMuebles\nNúmeros 0-20", { objetivos: "Describir tu casa" }),
+      u(4, "Un día normal", "idea", "", "", { objetivos: "Contar tu rutina" })
+    ],
+    talleres: [{ id: "ta_demo1", titulo: "Tapas y bares", tema: "Gastronomía", objetivo: "Pedir en un bar y conocer las tapas típicas", duracion: "60 min", materiales: "Carta de bar\nTarjetas de roles", estado: "proceso", fecha: "", canva: "", notas: "", creadoEn: 0 }],
+    ideas: [{ id: "id_demo1", texto: "Juego de las 12 uvas para practicar los números y las horas", tipo: "extra", usada: false, creadoEn: Date.now() - 864e5 },
+      { id: "id_demo2", texto: "Unidad sobre el tiempo libre con encuesta a la clase", tipo: "unidad", usada: false, creadoEn: Date.now() - 3 * 864e5 }],
+    extras: [{ id: "ex_demo1", ocasion: "navidad", titulo: "Villancicos para principiantes", tipo: "video", para: "Módulo 1", estado: "proceso", descripcion: "Letra con huecos de «Los peces en el río»", canva: "", creadoEn: 0 }]
+  };
+}
