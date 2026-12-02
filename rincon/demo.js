@@ -37,7 +37,7 @@ export function agendaDemo(hoy = new Date()){
 /** Material de ejemplo para «Creación de material» en el modo demostración. */
 export function materialDemo(){
   const u = (numero, titulo, estado, gramatica, vocabulario, extra = {}) => ({ id: "un_demo" + numero, curso: "principiante", numero, titulo, estado, gramatica, vocabulario,
-    objetivos: extra.objetivos || "", funciones: "", cultura: extra.cultura || "", actividades: extra.actividades || "", ideas: "", canva: extra.canva || "", creadoEn: 0 });
+    objetivos: extra.objetivos || "", funciones: "", cultura: extra.cultura || "", actividades: extra.actividades ? extra.actividades.split("\n") : [], ideas: "", canva: extra.canva || "", creadoEn: 0 });
   return {
     unidades: [
       u(1, "¡Hola! ¿Qué tal?", "terminada", "Pronombres personales\nVerbo ser\nVerbo llamarse", "Saludos y despedidas\nNúmeros 0-20\nPaíses y nacionalidades",

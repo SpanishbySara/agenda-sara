@@ -53,6 +53,8 @@ export function proximasOcasiones(hoy = new Date(), n = 8){
 
 /** Convierte un texto con una cosa por línea en una lista limpia. */
 export const lineas = t => String(t || "").split(/\n|;/).map(s => s.replace(/^\s*[-•·*]\s*/, "").trim()).filter(Boolean);
+/** Actividades de una unidad: lista (nuevo) o texto con una por línea (antiguo). */
+export const actividadesDe = u => Array.isArray(u.actividades) ? u.actividades.map(a => String(a || "").trim()).filter(Boolean) : lineas(u.actividades);
 const clavePunto = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[.,:()¿?¡!]/g, " ").replace(/\s+/g, " ").trim();
 
 export function moduloDe(u){
@@ -110,7 +112,7 @@ export function crearMaterial(ctx){
     const todas = unidades();
     const pasa = u => (fU.ver === "todas" || (fU.ver === "plus" ? u.curso === "principiante-plus" : u.curso === "principiante" && String(moduloDe(u)) === fU.ver))
       && (!fU.estado || u.estado === fU.estado)
-      && (!fU.q || [u.titulo, u.objetivos, u.funciones, u.gramatica, u.vocabulario, u.cultura, u.actividades, u.ideas].join(" ").toLowerCase().includes(fU.q.toLowerCase()));
+      && (!fU.q || [u.titulo, u.objetivos, u.funciones, u.gramatica, u.vocabulario, u.cultura, actividadesDe(u).join(" "), u.ideas].join(" ").toLowerCase().includes(fU.q.toLowerCase()));
     const vis = todas.filter(pasa);
     const segs = [["todas", "Todas"], ["1", "Módulo 1"], ["2", "Módulo 2"], ["plus", "Principiante Plus"]];
     return `${aviso()}
@@ -125,7 +127,7 @@ export function crearMaterial(ctx){
       : `<div class="emptybox terra"><h2>Todavía no hay unidades</h2><p>Empieza por la que tengas entre manos. Puedes dejarla como «Idea» e ir completándola poco a poco.</p>${puedeEscribir() ? `<button class="go" type="button" id="nuevaU2">+ Planificar la primera unidad</button>` : ""}</div>`}`;
   }
   function tarjetaU(u){
-    const m = moduloDe(u), act = lineas(u.actividades).length;
+    const m = moduloDe(u), act = actividadesDe(u).length;
     return `<article class="perfil mat-card" data-unidad="${u.id}" tabindex="0">
       <header><span class="mat-num">${esc(u.numero)}</span><div style="min-width:0"><b class="mat-tit">${esc(u.titulo || "Sin tema")}</b><small class="muted">${esc(curso(u.curso).nombre)}${m ? " · Módulo " + m : ""}</small></div><span style="margin-left:auto">${pillEstado(u.estado)}</span></header>
       <dl><dt>Objetivos</dt><dd>${lista(u.objetivos, 2)}</dd>
@@ -135,7 +137,7 @@ export function crearMaterial(ctx){
     </article>`;
   }
   function formUnidad(u, preset = {}, idea = null){
-    const nueva = !u, v = u || { curso: "principiante", numero: "", titulo: "", estado: "idea", objetivos: "", funciones: "", gramatica: "", vocabulario: "", cultura: "", actividades: "", ideas: "", canva: "", ...preset };
+    const nueva = !u, v = u || { curso: "principiante", numero: "", titulo: "", estado: "idea", objetivos: "", funciones: "", gramatica: "", vocabulario: "", cultura: "", actividades: [], ideas: "", canva: "", ...preset };
     const ta = (id, label, val, ayuda, rows = 3) => `<label class="field full"><span>${label}${ayuda ? ` <span class="ayuda-m">${ayuda}</span>` : ""}</span><textarea id="${id}" rows="${rows}" maxlength="4000">${esc(val || "")}</textarea></label>`;
     const m = modal(`<h2>${nueva ? "Nueva unidad didáctica" : esc(nomU(u) + " · " + (u.titulo || "Sin tema"))}</h2>
       <form id="fu" class="fgrid" novalidate>
@@ -148,7 +150,7 @@ export function crearMaterial(ctx){
         ${ta("u_gra", "Gramática", v.gramatica, "un punto por línea")}
         ${ta("u_voc", "Vocabulario", v.vocabulario, "un campo por línea")}
         ${ta("u_cul", "Cultura", v.cultura, "", 2)}
-        ${ta("u_act", "Actividades", v.actividades, "una por línea")}
+        <div class="field full"><span>Actividades</span><div class="mat-acts" id="u_acts"></div><button type="button" class="btn sm mat-add" id="u_addact">+ Añadir actividad</button></div>
         ${ta("u_ide", "Ideas sueltas", v.ideas, "", 2)}
         <label class="field full">Enlace de Canva<input id="u_canva" type="url" maxlength="500" value="${esc(v.canva || "")}" placeholder="https://www.canva.com/design/…"></label>
         <p class="err full" id="f_err" hidden></p>
@@ -159,6 +161,16 @@ export function crearMaterial(ctx){
     const pintaMod = () => { const n = moduloDe({ curso: cSel.value, numero: Number(nIn.value) }); modTxt.textContent = n ? "· Módulo " + n : ""; };
     cSel.onchange = nIn.oninput = pintaMod; pintaMod();
     if (nueva && !v.numero) { const usados = new Set(unidades().filter(x => x.curso === cSel.value).map(x => x.numero)); let n = 1; while (usados.has(n)) n++; nIn.value = n; pintaMod(); }
+    const acts = m.querySelector("#u_acts");
+    const numerar = () => acts.querySelectorAll(".mat-act").forEach((el, i) => { el.querySelector("b").textContent = i + 1; el.querySelector("textarea").setAttribute("aria-label", "Actividad " + (i + 1)); });
+    const addAct = (texto = "", foco = false) => {
+      const el = document.createElement("div"); el.className = "mat-act";
+      el.innerHTML = `<b></b><textarea rows="2" maxlength="1500" placeholder="Describe la actividad…">${esc(texto)}</textarea><button type="button" class="iconbtn" aria-label="Quitar actividad" title="Quitar">✕</button>`;
+      el.querySelector("button").onclick = () => { el.remove(); numerar(); };
+      acts.appendChild(el); numerar(); if (foco) el.querySelector("textarea").focus();
+    };
+    actividadesDe(v).forEach(t => addAct(t));
+    m.querySelector("#u_addact").onclick = () => addAct("", true);
     const b = m.querySelector("#u_borrar");
     if (b) b.onclick = () => confirmar("Eliminar unidad", `Se borrará la ficha de ${esc(nomU(u))}. Tu diseño de Canva no se toca.`, "Eliminar", mot => guardar([{ coleccion: "unidades", id: u.id, datos: null }], mot || "Eliminar unidad", "Unidad eliminada."), true);
     m.querySelector("#fu").onsubmit = e => {
@@ -173,7 +185,7 @@ export function crearMaterial(ctx){
       if (canvaTxt && !enlace(canvaTxt)) return fail("El enlace de Canva no parece una dirección web.");
       const datos = { ...(u ? sinId(u) : { creadoEn: Date.now() }), curso: cSel.value, numero, titulo, estado: val("#u_est"),
         objetivos: val("#u_obj"), funciones: val("#u_fun"), gramatica: val("#u_gra"), vocabulario: val("#u_voc"), cultura: val("#u_cul"),
-        actividades: val("#u_act"), ideas: val("#u_ide"), canva: canvaTxt ? enlace(canvaTxt) : "" };
+        actividades: [...acts.querySelectorAll("textarea")].map(t => t.value.trim()).filter(Boolean), ideas: val("#u_ide"), canva: canvaTxt ? enlace(canvaTxt) : "" };
       const id = u ? u.id : nuevoId("unidades", "un");
       guardar([{ coleccion: "unidades", id, nuevo: nueva, datos }, ...marcarIdea(idea, "unidades", id)], nueva ? "Nueva unidad didáctica" : "Editar unidad didáctica", nueva ? "Unidad guardada." : "Cambios guardados.");
     };
@@ -237,9 +249,9 @@ export function crearMaterial(ctx){
     const fila = (u, n) => u ? `<tr data-unidad="${u.id}" tabindex="0">
         <td><span class="mat-num sm">${esc(u.numero)}</span></td>
         <td><b>${esc(u.titulo || "Sin tema")}</b>${canvaBtn(u.canva) ? `<small>${canvaBtn(u.canva)}</small>` : ""}</td>
-        <td>${etiquetas(u.gramatica, repG, u)}</td><td>${etiquetas(u.vocabulario, repV, u)}</td><td>${pillEstado(u.estado)}</td></tr>`
-      : `<tr class="mat-hueco"><td><span class="mat-num sm vacio">${n}</span></td><td colspan="3"><span class="muted">Sin planificar</span></td><td>${puedeEscribir() ? `<button class="link" type="button" data-planificar="principiante:${n}">+ Planificar</button>` : ""}</td></tr>`;
-    const tabla = filas => `<div class="twrap"><table class="compacta mat-mapa"><thead><tr><th>U.</th><th>Tema</th><th>Gramática</th><th>Vocabulario</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+        <td>${lista(u.objetivos, 6)}</td><td>${etiquetas(u.gramatica, repG, u)}</td><td>${etiquetas(u.vocabulario, repV, u)}</td><td>${pillEstado(u.estado)}</td></tr>`
+      : `<tr class="mat-hueco"><td><span class="mat-num sm vacio">${n}</span></td><td colspan="4"><span class="muted">Sin planificar</span></td><td>${puedeEscribir() ? `<button class="link" type="button" data-planificar="principiante:${n}">+ Planificar</button>` : ""}</td></tr>`;
+    const tabla = filas => `<div class="twrap"><table class="compacta mat-mapa"><thead><tr><th>U.</th><th>Tema</th><th>Objetivos</th><th>Gramática</th><th>Vocabulario</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table></div>`;
     const bloques = CURSOS.map(c => {
       const us = todas.filter(u => u.curso === c.id);
       if (!c.modulos.length) return `<section class="section"><header><h2>${esc(c.nombre)}</h2><span class="muted">${us.length ? `${us.length} ${us.length === 1 ? "unidad" : "unidades"}` : "Aún sin definir"}</span></header>
@@ -256,7 +268,7 @@ export function crearMaterial(ctx){
     const nRep = [...repG.values(), ...repV.values()].filter(x => x.length > 1).length;
     const sinG = todas.filter(u => !lineas(u.gramatica).length).length;
     return `${aviso()}
-    ${headMat("Mapa del curso", "Todo el curso de un vistazo, con la gramática y el vocabulario de cada unidad, para ver qué falta y qué se repite.")}
+    ${headMat("Mapa del curso", "Todo el curso de un vistazo: cada unidad con su tema, objetivos, gramática, vocabulario y estado, para ver qué falta y qué se repite.")}
     <div class="mat-leyenda">
       <span><i class="mat-tag rep">punto</i> aparece en más de una unidad (puede ser un repaso buscado o una repetición)${nRep ? ` · <b>${nRep}</b> ${nRep === 1 ? "punto" : "puntos"} así` : ""}</span>
       <span><span class="mat-falta">Sin rellenar</span> falta por decidir${sinG ? ` · <b>${sinG}</b> ${sinG === 1 ? "unidad" : "unidades"} sin gramática` : ""}</span>
