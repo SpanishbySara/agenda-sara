@@ -1,7 +1,8 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-02g";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-02g";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-02g";
+export const VERSION = "2026-12-02h";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-02h";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-02h";
+import { crearMaterial } from "./material.js?v=2026-12-02h";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -114,6 +115,7 @@ function nav(){
     { title: "Jefa de estudios", space: "coord", items: [
       ["coord-resumen", "Resumen de coordinación", "sun"], ["coord-alumnado", "Alumnado", "users"], ["coord-matching", "Matching y agrupaciones", "compass"],
       ["coord-grupos", "Parejas y grupos", "users"], ["coord-horarios", "Horarios", "clock"], ["coord-profesorado", "Profesorado", "brief"], ["coord-incidencias", "Incidencias", "flag"], ["coord-informes", "Informes", "file"]] },
+    MAT.grupo(),
     { title: "Configuración", items: [
       ["conf-academias", "Academias", "school"], ["conf-tipos", "Tipos de clase", "tag"], ["conf-niveles", "Niveles", "steps"],
       ["conf-modalidades", "Modalidades", "grid"], ["conf-estados", "Estados", "toggle"], ["conf-preferencias", "Preferencias", "sliders"]] }
@@ -122,7 +124,7 @@ function nav(){
 function renderNav(cur){
   $("#nav").innerHTML = (modoPrivado ? "" : `<a class="nav agenda-link" href="./" target="_blank" rel="noopener">${ic("cal")}<span>Mi agenda</span><span class="ext" aria-hidden="true">↗</span></a>`) + nav().map(g => `<div class="navgrp"${g.space ? ` data-space="${g.space}"` : ""}>
     <span class="eyebrow">${esc(g.title)}</span>
-    ${g.items.map(([id, label, icon, badge]) => `<a class="nav" href="#${id}" style="--accent:var(${g.space === "coord" ? "--oliva" : "--burdeos"})"${id === cur ? ' aria-current="page"' : ""}>${ic(icon)}<span>${esc(label)}</span>${badge ? `<span class="badge">${badge}</span>` : ""}</a>`).join("")}
+    ${g.items.map(([id, label, icon, badge]) => `<a class="nav" href="#${id}" style="--accent:var(${g.space === "coord" ? "--oliva" : g.space === "mat" ? "--terracota" : "--burdeos"})"${id === cur ? ' aria-current="page"' : ""}>${ic(icon)}<span>${esc(label)}</span>${badge ? `<span class="badge">${badge}</span>` : ""}</a>`).join("")}
   </div>`).join("") + `<span class="version">Versión ${VERSION}</span>` + (S.sesion === "dentro" ? `<button class="nav" type="button" id="logout">${ic("out")}<span>Cerrar sesión</span></button>` : "");
   const lo = $("#logout");
   if (lo) lo.onclick = async () => { lo.disabled = true; await D.salir(); };
@@ -2669,8 +2671,12 @@ function pintarFicha(forzar = false){
 }
 
 /* ================= router y pantallas ================= */
+/* ================= creación de material ================= */
+const MAT = crearMaterial({ S, esc, head, aviso, modal, guardar, confirmar, puedeEscribir, render: () => render(), hoyK, fechaCorta, sinId, ic, I,
+  nuevoId: (c, p) => D.nuevoId(c, p) });
+
 const VISTAS = { inicio: vInicio, calendario: vCalendario, "profe-resumen": vProfeResumen, "profe-alumnos": vProfeAlumnos, "profe-vincular": vVincular,
-  "profe-historial": vHistorial, "conf-tipos": vTipos, "conf-academias": vAcademias, "profe-packs": vPacks, "conf-preferencias": vPreferencias, "profe-factura": vFactura, "profe-seguimiento": vSeguimiento, "profe-actividad": vActividad, "profe-perfiles": vPerfiles, "coord-resumen": vCoordResumen, "coord-alumnado": vAlumnado, "coord-profesorado": vProfesorado, "coord-matching": vMatching, "coord-grupos": vGrupos, "coord-incidencias": vIncidencias, "coord-informes": vInformes, "coord-horarios": vHorarioCoord, "profe-horario": vMiHorario, "profe-diario": vDiario };
+  "profe-historial": vHistorial, "conf-tipos": vTipos, "conf-academias": vAcademias, "profe-packs": vPacks, "conf-preferencias": vPreferencias, "profe-factura": vFactura, "profe-seguimiento": vSeguimiento, "profe-actividad": vActividad, "profe-perfiles": vPerfiles, "coord-resumen": vCoordResumen, "coord-alumnado": vAlumnado, "coord-profesorado": vProfesorado, "coord-matching": vMatching, "coord-grupos": vGrupos, "coord-incidencias": vIncidencias, "coord-informes": vInformes, "coord-horarios": vHorarioCoord, "profe-horario": vMiHorario, "profe-diario": vDiario, ...MAT.vistas };
 
 /** Agrupa los datos que llegan de golpe (por ejemplo al volver a la ventana) en un solo redibujado. */
 let renderPendiente = false;
@@ -2707,11 +2713,12 @@ function pintar(){
   if (modoPrivado) html = html.replace(/LSI Karmele y Spanish with Irene/g, "Spanish with Irene").replace(/de LSI ni de Irene/g, "de Spanish with Irene")
     .replace(/LSI e Irene/g, "Spanish with Irene").replace(/LSI y de Irene/g, "Spanish with Irene");
   v.innerHTML = pasarHoras(html);
-  v.style.setProperty("--accent", id.startsWith("coord") ? "var(--oliva)" : "var(--burdeos)");
+  v.style.setProperty("--accent", id.startsWith("coord") ? "var(--oliva)" : id.startsWith("mat-") ? "var(--terracota)" : "var(--burdeos)");
   v.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { location.hash = b.dataset.go; });
   v.querySelectorAll("[data-ac]").forEach(b => b.onclick = () => { acFilter = b.dataset.ac; try { localStorage.setItem("rincon-ac", acFilter); } catch (e) {} render(); });
   v.querySelectorAll("[data-mes]").forEach(b => b.onclick = () => { mesHist = sumarMes(mesHist, Number(b.dataset.mes)); render(); });
   if (id === "profe-diario") conectarDiario(v);
+  if (id.startsWith("mat-")) MAT.conectar(v);
   // Nombres sin vincular
   const sv = id => modelo().sinVincular.find(x => x.aliasId === id);
   const primera = x => x.eventos.map(id => modelo().eventos.find(e => e.id === id)).filter(Boolean).map(e => e.date).sort()[0];
@@ -2841,7 +2848,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-12-02g");
+    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-02h");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2856,11 +2863,12 @@ async function arrancar(){
         invalidar(); render();
       }
     };
-    for (const c of ["config", "academias", "tarifas", "profesores", "alumnos", "alias", "grupos", "asignaciones", "packs", "ajustesPack", "registrosClase", "ausencias", "horarios"]) S.rincon[c] = [];
+    for (const c of ["config", "academias", "tarifas", "profesores", "alumnos", "alias", "grupos", "asignaciones", "packs", "ajustesPack", "registrosClase", "ausencias", "horarios", "unidades", "talleres", "ideas", "extras"]) S.rincon[c] = [];
+    Object.assign(S.rincon, materialDemo());
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-02g");
+    D = await import("./datos.js?v=2026-12-02h");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";

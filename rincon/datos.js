@@ -20,7 +20,8 @@ const CONFIG = {
 const LOGIN_DOMAIN = "agenda-ele.invalid";   // el mismo que usa la agenda
 
 export const COLECCIONES = ["config", "academias", "tarifas", "profesores", "alumnos", "alias", "disponibilidad", "grupos", "propuestas",
-  "asignaciones", "packs", "ajustesPack", "registrosClase", "evaluaciones", "observaciones", "incidencias", "ausencias", "horarios", "historial"];
+  "asignaciones", "packs", "ajustesPack", "registrosClase", "evaluaciones", "observaciones", "incidencias", "ausencias", "horarios",
+  "unidades", "talleres", "ideas", "extras", "historial"];
 
 let F = null;          // módulos de Firebase cargados
 let auth = null, db = null;
