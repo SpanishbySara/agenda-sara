@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-02e";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-02e";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-02e";
+export const VERSION = "2026-12-02f";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-02f";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-02f";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -326,6 +326,17 @@ const claveDiario = () => { const c = (S.rincon.config || []).find(x => x.id ===
 /* Tareas del diario marcadas como hechas: config/diarioTareas { hechas: { "<entrada>#<n>": fecha } } */
 let dzHechasLocal = {};
 const dzHechas = () => { const c = (S.rincon.config || []).find(x => x.id === "diarioTareas"); return Object.assign({}, (c && c.hechas) || {}, dzHechasLocal); };
+/** Academia de una anotación: la de la ficha del alumno que coincide por nombre completo, por nombre de la agenda o por nombre de pila (si solo hay una). */
+const dzNorm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+function dzAcademia(e){
+  if (e.academiaId) return e.academiaId;
+  const al = S.rincon.alumnos || [], claves = [e.usuarioZoom, e.alumno].map(dzNorm).filter(Boolean);
+  let m = al.filter(a => claves.includes(dzNorm(nombreCompleto(a))));
+  if (!m.length) m = al.filter(a => aliasDe(a.id).some(z => claves.includes(dzNorm(z.texto))));
+  if (!m.length) { const pila = claves.map(c => c.split(" ")[0]); m = al.filter(a => pila.includes(dzNorm(a.nombre))); }
+  const acs = [...new Set(m.map(a => a.academiaId))];
+  return acs.length === 1 ? acs[0] : "";
+}
 const dzIdEntrada = e => e.id || (e.fecha + "_" + (e.usuarioZoom || e.alumno || ""));
 const dzTareas = e => dzLista(e.tareasProfe).map((t, i) => ({ t, e, k: dzIdEntrada(e) + "#" + i }));
 const dzTareaLi = (x, conAlumno) => { const hecha = !!dzHechas()[x.k];
@@ -367,7 +378,7 @@ function dzEntrada(e){
   const sec = (t, body) => body ? `<div><h4>${t}</h4>${body}</div>` : "";
   const prog = [dzLista(e.domina).length ? `<div><h4>Ya domina</h4>${dzUl(e.domina)}</div>` : "", dzLista(e.errores).length ? `<div><h4>Errores que repite</h4>${dzUl(e.errores)}</div>` : "",
     e.evolucion ? `<div><h4>Evolución</h4><p>${esc(e.evolucion)}</p></div>` : "", dzLista(e.sugerencias).length ? `<div><h4>Para la próxima clase</h4>${dzUl(e.sugerencias)}</div>` : ""].join("");
-  return `<details class="dz-entry"><summary><time>${esc(e.hora || "—")}</time><b>${esc(e.alumno || "Alumno")}</b><small>${esc(sub)}</small><span class="dz-badges">${av.length ? `<span class="badge urgent">⚠ ${av.length}</span>` : ""}${pend ? `<span class="badge">☐ ${pend}</span>` : ""}</span></summary>
+  return `<details class="dz-entry"><summary><time>${esc(e.hora || "—")}</time><b>${esc(e.alumno || "Alumno")}</b><small>${esc(sub)}</small><span class="dz-badges">${dzAcademia(e) ? chip(dzAcademia(e)) : ""}${av.length ? `<span class="badge urgent">⚠ ${av.length}</span>` : ""}${pend ? `<span class="badge">☐ ${pend}</span>` : ""}</span></summary>
     <div class="dz-body">
       ${av.length ? `<div class="dz-aviso">${dzUl(av)}</div>` : ""}
       ${e.sinNotas ? `<p class="muted">${esc(e.nota || "Esta clase no tenía Mis notas activado, así que no hay transcripción.")}</p>` : ""}
@@ -379,22 +390,23 @@ function vDiario(){
   pedirDiario();
   const intro = "Lo que Claude anota cada noche a las 21:40 a partir de tus clases en Zoom con Mis notas activado: qué hicisteis, deberes, próxima clase, avisos importantes y progreso de cada alumno.";
   const seg = `<div class="seg dz-seg" role="group" aria-label="Ver el diario por día o por semana">${[["dia", "Vista diaria"], ["semana", "Vista semanal"]].map(([v, l]) => `<button type="button" data-dzmodo="${v}" aria-pressed="${dzModo === v}">${l}</button>`).join("")}</div>`;
-  const cab = head("Mi espacio de profe", "Diario", intro, "", "var(--burdeos)");
+  const cab = head("Mi espacio de profe", "Diario", intro, `<div class="headside">${acSeg()}</div>`, "var(--burdeos)");
   const formClave = (txt) => `<div class="emptybox"><h2>Activa tu diario</h2><p>${txt}</p>
     <form id="dzClaveForm" class="dz-clave"><input id="dzClave" type="password" autocomplete="off" placeholder="Pega aquí la clave del diario" aria-label="Clave del diario"><button class="btn primary" type="submit">Guardar clave</button></form><p class="err" id="dzErr" hidden></p></div>`;
   if (DZ.estado === "sinclave") return cab + (puedeEscribir() ? formClave("Las notas de tus alumnos se guardan cifradas, porque GitHub es público. Pega la clave del diario que te dio Claude: se guarda en tu cuenta y solo hace falta hacerlo una vez.") : `<p class="empty">El diario no está disponible en esta vista.</p>`);
   if (DZ.estado === "error") return cab + (DZ.error === "clave" ? formClave("La clave guardada no abre el diario. Pega la clave correcta.") : `<p class="empty">No se ha podido cargar el diario. Revisa tu conexión y recarga la página.</p>`);
   if (DZ.estado !== "ok") return cab + `<p class="empty">Cargando el diario…</p>`;
   const hoy = dzIso(new Date());
-  const L = DZ.entradas.slice().sort((a, b) => (a.fecha + (a.hora || "")).localeCompare(b.fecha + (b.hora || "")));
+  const todasDZ = DZ.entradas, L = todasDZ.filter(e => pasaFiltro(dzAcademia(e))).sort((a, b) => (a.fecha + (a.hora || "")).localeCompare(b.fecha + (b.hora || "")));
+  const sinAc = acEf() !== "todas" ? todasDZ.filter(e => !dzAcademia(e)).length : 0;
   if (!dzFecha) { const pas = L.filter(e => e.fecha <= hoy); dzFecha = pas.length ? pas[pas.length - 1].fecha : hoy; }
   const sem = dzModo === "semana", ini = sem ? dzLunes(dzFecha) : dzFecha, fin = sem ? dzSumar(ini, 6) : dzFecha;
   const etiqueta = sem ? `Semana del ${fechaCorta(ini)} al ${fechaCorta(fin)}` : dzLargo(dzFecha);
   const nav = `<div class="dz-nav">${seg}<span class="dz-nav-fecha"><button class="btn sm" type="button" data-dzpaso="-1" aria-label="${sem ? "Semana anterior" : "Día anterior"}">‹</button><span class="dz-etq"><small>${sem ? "Vista semanal" : "Vista diaria"}</small><b>${esc(etiqueta)}</b></span><button class="btn sm" type="button" data-dzpaso="1" aria-label="${sem ? "Semana siguiente" : "Día siguiente"}">›</button><button class="btn sm" type="button" data-dzhoy>${sem ? "Esta semana" : "Hoy"}</button></span></div>`;
-  if (!L.length) return cab + nav + `<p class="empty">Todavía no hay anotaciones. La primera llegará esta noche a las 21:40, después de tus clases.</p>`;
+  if (!L.length) return cab + nav + `<p class="empty">${todasDZ.length ? "No hay anotaciones de alumnos de esta academia." : "Todavía no hay anotaciones. La primera llegará esta noche a las 21:40, después de tus clases."}</p>`;
   const rango = L.filter(e => e.fecha >= ini && e.fecha <= fin);
   const avisos = rango.flatMap(e => dzLista(e.avisos).map(t => ({ t, e }))), hechas = dzHechas(), pendientes = L.flatMap(dzTareas).filter(x => !hechas[x.k]);
-  const ledger = `<p class="dz-stats">${plural(rango.length, "clase", "clases")} · ${plural(new Set(rango.map(e => e.alumno)).size, "alumno", "alumnos")} · <span style="color:var(--urgent)">${plural(avisos.length, "aviso", "avisos")}</span> · <span style="color:var(--terracota)">${plural(pendientes.length, "tarea pendiente", "tareas pendientes")}</span><button class="link" type="button" id="dzAbrir">Abrir todas</button></p>`;
+  const ledger = `<p class="dz-stats">${plural(rango.length, "clase", "clases")} · ${plural(new Set(rango.map(e => e.alumno)).size, "alumno", "alumnos")} · <span style="color:var(--urgent)">${plural(avisos.length, "aviso", "avisos")}</span> · <span style="color:var(--terracota)">${plural(pendientes.length, "tarea pendiente", "tareas pendientes")}</span><button class="link" type="button" id="dzAbrir">Abrir todas</button></p>${sinAc ? `<p class="muted" style="font-size:.78rem;margin:0">${plural(sinAc, "anotación no se ha podido asociar", "anotaciones no se han podido asociar")} a ninguna ficha de alumno, así que solo salen en «Todas».</p>` : ""}`;
   const resumen = `<section class="section"><header><h2>${sem ? "Resumen de la semana" : "Resumen del día"}</h2></header><div class="dz-res">
     <div><h3 style="color:var(--urgent)">Avisos importantes</h3>${avisos.length ? `<ul>${avisos.map(x => `<li><b>${esc(x.e.alumno)}</b>${sem ? ` <span class="muted">(${fechaCorta(x.e.fecha)})</span>` : ""}: ${esc(x.t)}</li>`).join("")}</ul>` : `<p class="muted">Ninguno.</p>`}</div>
     <div><h3 style="color:var(--burdeos)">Tareas pendientes</h3>${pendientes.length ? `<ul class="dz-tareas">${pendientes.map(x => dzTareaLi(x, true)).join("")}</ul><p class="muted" style="font-size:.78rem;margin-top:6px">Todas las que tienes sin hacer, de cualquier día. Márcalas cuando las hagas.</p>` : `<p class="muted">Ninguna. ¡Todo hecho!</p>`}</div></div></section>`;
@@ -2829,7 +2841,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-12-02e");
+    const { agendaDemo } = await import("./demo.js?v=2026-12-02f");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2848,7 +2860,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-02e");
+    D = await import("./datos.js?v=2026-12-02f");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
