@@ -607,3 +607,13 @@ body.arrastrando, body.arrastrando *{cursor:grabbing!important;user-select:none!
 .dz-etq{display:flex;flex-direction:column;align-items:center;min-width:200px;line-height:1.2}
 .dz-etq small{font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--burdeos);font-weight:700}
 .dz-nav b{min-width:0}
+/* tarjetas de color: qué hicimos (oliva), deberes (terracota), próxima clase (burdeos) */
+.dz-card{border-radius:10px;padding:9px 12px 10px;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 9%,var(--surface))}
+.dz-card h4{display:flex;align-items:center;gap:6px;color:var(--c)!important;font-size:.7rem!important;margin-bottom:6px!important}
+.dz-card h4 svg.i{width:15px;height:15px}
+.dz-card.hicimos{--c:var(--oliva)}
+.dz-card.deberes{--c:var(--terracota)}
+.dz-card.proxima{--c:var(--burdeos)}
+.dz-card ul{padding-left:15px}
+.dz-cols:not(.dz-prog){gap:10px}
+.dz-prog{padding:2px 2px 0}

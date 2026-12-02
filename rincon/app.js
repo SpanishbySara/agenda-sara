@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-02f";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-02f";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-02f";
+export const VERSION = "2026-12-02g";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-02g";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-02g";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -375,15 +375,15 @@ function pedirDiario(){
 function dzEntrada(e){
   const av = dzLista(e.avisos), hechas = dzHechas(), pend = dzTareas(e).filter(x => !hechas[x.k]).length;
   const sub = e.sinNotas ? "Sin transcripción" : (dzLista(e.hecho).slice(0, 2).join(" · ") || "");
-  const sec = (t, body) => body ? `<div><h4>${t}</h4>${body}</div>` : "";
+  const sec = (t, body, cls, icono) => body ? `<div class="dz-card ${cls}"><h4>${ic(icono)}${t}</h4>${body}</div>` : "";
   const prog = [dzLista(e.domina).length ? `<div><h4>Ya domina</h4>${dzUl(e.domina)}</div>` : "", dzLista(e.errores).length ? `<div><h4>Errores que repite</h4>${dzUl(e.errores)}</div>` : "",
     e.evolucion ? `<div><h4>Evolución</h4><p>${esc(e.evolucion)}</p></div>` : "", dzLista(e.sugerencias).length ? `<div><h4>Para la próxima clase</h4>${dzUl(e.sugerencias)}</div>` : ""].join("");
   return `<details class="dz-entry"><summary><time>${esc(e.hora || "—")}</time><b>${esc(e.alumno || "Alumno")}</b><small>${esc(sub)}</small><span class="dz-badges">${dzAcademia(e) ? chip(dzAcademia(e)) : ""}${av.length ? `<span class="badge urgent">⚠ ${av.length}</span>` : ""}${pend ? `<span class="badge">☐ ${pend}</span>` : ""}</span></summary>
     <div class="dz-body">
       ${av.length ? `<div class="dz-aviso">${dzUl(av)}</div>` : ""}
       ${e.sinNotas ? `<p class="muted">${esc(e.nota || "Esta clase no tenía Mis notas activado, así que no hay transcripción.")}</p>` : ""}
-      <div class="dz-cols">${sec("Qué hicimos", dzUl(e.hecho))}${sec("Deberes", dzUl(e.deberes))}${sec("Próxima clase", (e.proxima ? `<p>${esc(e.proxima)}</p>` : "") + (dzTareas(e).length ? `<ul class="dz-tareas" style="margin-top:8px">${dzTareas(e).map(x => dzTareaLi(x, false)).join("")}</ul>` : ""))}</div>
-      ${prog ? `<details class="dz-mas"><summary>Progreso y sugerencias</summary><div class="dz-cols">${prog}</div></details>` : ""}
+      <div class="dz-cols">${sec("Qué hicimos", dzUl(e.hecho), "hicimos", "book")}${sec("Deberes", dzUl(e.deberes), "deberes", "file")}${sec("Próxima clase", (e.proxima ? `<p>${esc(e.proxima)}</p>` : "") + (dzTareas(e).length ? `<ul class="dz-tareas" style="margin-top:8px">${dzTareas(e).map(x => dzTareaLi(x, false)).join("")}</ul>` : ""), "proxima", "cal")}</div>
+      ${prog ? `<details class="dz-mas"><summary>Progreso y sugerencias</summary><div class="dz-cols dz-prog">${prog}</div></details>` : ""}
     </div></details>`;
 }
 function vDiario(){
@@ -2841,7 +2841,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-12-02f");
+    const { agendaDemo } = await import("./demo.js?v=2026-12-02g");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2860,7 +2860,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-02f");
+    D = await import("./datos.js?v=2026-12-02g");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
