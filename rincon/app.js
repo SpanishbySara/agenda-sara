@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-02b";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-02b";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-02b";
+export const VERSION = "2026-12-02d";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-02d";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-02d";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -323,6 +323,20 @@ const dzLargo = k => { const d = parse(k); return DZ_DIAS[d.getDay()] + ", " + d
 const dzLista = v => Array.isArray(v) ? v.filter(x => x != null && String(x).trim()) : (v ? [v] : []);
 const dzUl = v => dzLista(v).length ? `<ul>${dzLista(v).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
 const claveDiario = () => { const c = (S.rincon.config || []).find(x => x.id === "diario"); return (c && c.clave) || ""; };
+/* Tareas del diario marcadas como hechas: config/diarioTareas { hechas: { "<entrada>#<n>": fecha } } */
+let dzHechasLocal = {};
+const dzHechas = () => { const c = (S.rincon.config || []).find(x => x.id === "diarioTareas"); return Object.assign({}, (c && c.hechas) || {}, dzHechasLocal); };
+const dzIdEntrada = e => e.id || (e.fecha + "_" + (e.usuarioZoom || e.alumno || ""));
+const dzTareas = e => dzLista(e.tareasProfe).map((t, i) => ({ t, e, k: dzIdEntrada(e) + "#" + i }));
+const dzTareaLi = (x, conAlumno) => { const hecha = !!dzHechas()[x.k];
+  return `<li class="dz-tarea${hecha ? " hecha" : ""}"><label><input type="checkbox" data-dztarea="${esc(x.k)}"${hecha ? " checked" : ""}${puedeEscribir() ? "" : " disabled"}><span>${conAlumno ? `<b>${esc(x.e.alumno)}</b> <span class="muted">(${fechaCorta(x.e.fecha)})</span>: ` : ""}${esc(x.t)}</span></label></li>`; };
+async function marcarTarea(k, hecha){
+  dzHechasLocal = Object.assign({}, dzHechasLocal, { [k]: hecha ? Date.now() : 0 });
+  const todas = dzHechas(), limpias = {}; for (const [x, v] of Object.entries(todas)) if (v) limpias[x] = v;
+  const cfg = (S.rincon.config || []).find(x => x.id === "diarioTareas");
+  render();
+  await guardar([...baseInicial(), { coleccion: "config", id: "diarioTareas", nuevo: !cfg, datos: { hechas: limpias } }], hecha ? "Tarea del diario hecha" : "Tarea del diario pendiente");
+}
 const b64bytes = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 async function descifrarMes(mes, clave){
   const r = await fetch(`rincon/diario/${mes}.json?t=${Date.now()}`, { cache: "no-store" });
@@ -347,18 +361,18 @@ function pedirDiario(){
   cargarDiario(clave).then(e => { if (DZ.clave !== clave) return; DZ.estado = "ok"; DZ.entradas = e; render(); })
     .catch(err => { console.error("Diario:", err); if (DZ.clave !== clave) return; DZ.estado = "error"; DZ.error = err && err.name === "OperationError" ? "clave" : "red"; render(); });
 }
-function dzEntrada(e, abierta){
-  const av = dzLista(e.avisos), sub = e.sinNotas ? "Sin transcripción: no se pudo analizar" : (dzLista(e.hecho)[0] || "");
-  const sec = (t, body, cls) => body ? `<div class="${cls || ""}"><h4>${t}</h4>${body}</div>` : "";
-  const prog = [dzLista(e.domina).length ? `<p class="dz-sub">Ya domina</p>${dzUl(e.domina)}` : "", dzLista(e.errores).length ? `<p class="dz-sub">Errores que repite</p>${dzUl(e.errores)}` : "",
-    e.evolucion ? `<p class="dz-sub">Evolución</p><p>${esc(e.evolucion)}</p>` : ""].join("");
-  return `<details class="dz-entry"${abierta ? " open" : ""}><summary><time>${esc(e.hora || "—")}</time><div><b>${esc(e.alumno || "Alumno")}</b><small>${esc(sub)}</small></div>${av.length ? `<span class="badge urgent">${av.length} ${av.length === 1 ? "aviso" : "avisos"}</span>` : "<span></span>"}</summary>
+function dzEntrada(e){
+  const av = dzLista(e.avisos), hechas = dzHechas(), pend = dzTareas(e).filter(x => !hechas[x.k]).length;
+  const sub = e.sinNotas ? "Sin transcripción" : (dzLista(e.hecho).slice(0, 2).join(" · ") || "");
+  const sec = (t, body) => body ? `<div><h4>${t}</h4>${body}</div>` : "";
+  const prog = [dzLista(e.domina).length ? `<div><h4>Ya domina</h4>${dzUl(e.domina)}</div>` : "", dzLista(e.errores).length ? `<div><h4>Errores que repite</h4>${dzUl(e.errores)}</div>` : "",
+    e.evolucion ? `<div><h4>Evolución</h4><p>${esc(e.evolucion)}</p></div>` : "", dzLista(e.sugerencias).length ? `<div><h4>Para la próxima clase</h4>${dzUl(e.sugerencias)}</div>` : ""].join("");
+  return `<details class="dz-entry"><summary><time>${esc(e.hora || "—")}</time><b>${esc(e.alumno || "Alumno")}</b><small>${esc(sub)}</small><span class="dz-badges">${av.length ? `<span class="badge urgent">⚠ ${av.length}</span>` : ""}${pend ? `<span class="badge">☐ ${pend}</span>` : ""}</span></summary>
     <div class="dz-body">
-      ${av.length ? `<div class="dz-aviso full"><h4>Avisos importantes</h4>${dzUl(av)}</div>` : ""}
-      ${e.sinNotas ? `<p class="muted full">${esc(e.nota || "Esta clase no tenía Mis notas activado, así que no hay transcripción.")}</p>` : ""}
-      ${sec("Qué hicimos en clase", dzUl(e.hecho))}${sec("Deberes", dzUl(e.deberes))}
-      ${sec("Próxima clase", e.proxima ? `<p>${esc(e.proxima)}</p>` : "")}${sec("Tareas para ti", dzUl(e.tareasProfe))}
-      ${sec("Progreso", prog, "full")}${sec("Sugerencias para la próxima clase", dzUl(e.sugerencias), "full")}
+      ${av.length ? `<div class="dz-aviso">${dzUl(av)}</div>` : ""}
+      ${e.sinNotas ? `<p class="muted">${esc(e.nota || "Esta clase no tenía Mis notas activado, así que no hay transcripción.")}</p>` : ""}
+      <div class="dz-cols">${sec("Qué hicimos", dzUl(e.hecho))}${sec("Deberes", dzUl(e.deberes))}${sec("Próxima clase", (e.proxima ? `<p>${esc(e.proxima)}</p>` : "") + (dzTareas(e).length ? `<ul class="dz-tareas" style="margin-top:8px">${dzTareas(e).map(x => dzTareaLi(x, false)).join("")}</ul>` : ""))}</div>
+      ${prog ? `<details class="dz-mas"><summary>Progreso y sugerencias</summary><div class="dz-cols">${prog}</div></details>` : ""}
     </div></details>`;
 }
 function vDiario(){
@@ -379,21 +393,24 @@ function vDiario(){
   const nav = `<div class="dz-nav"><button class="btn sm" type="button" data-dzpaso="-1" aria-label="Anterior">‹</button><b>${esc(etiqueta)}</b><button class="btn sm" type="button" data-dzpaso="1" aria-label="Siguiente">›</button><button class="btn sm" type="button" data-dzhoy>Hoy</button></div>`;
   if (!L.length) return cab + nav + `<p class="empty">Todavía no hay anotaciones. La primera llegará esta noche a las 21:40, después de tus clases.</p>`;
   const rango = L.filter(e => e.fecha >= ini && e.fecha <= fin);
-  const avisos = rango.flatMap(e => dzLista(e.avisos).map(t => ({ t, e }))), tareas = rango.flatMap(e => dzLista(e.tareasProfe).map(t => ({ t, e })));
-  const ledger = `<div class="ledger"><div><span class="v">${rango.length}</span><span class="l">Clases anotadas</span></div><div><span class="v">${new Set(rango.map(e => e.alumno)).size}</span><span class="l">Alumnos</span></div><div class="urg"><span class="v">${avisos.length}</span><span class="l">Avisos</span></div><div class="warn"><span class="v">${tareas.length}</span><span class="l">Tareas para ti</span></div></div>`;
-  const resumen = avisos.length || tareas.length ? `<section class="section"><header><h2>${sem ? "Resumen de la semana" : "Resumen del día"}</h2></header><div class="dz-res">
+  const avisos = rango.flatMap(e => dzLista(e.avisos).map(t => ({ t, e }))), hechas = dzHechas(), pendientes = L.flatMap(dzTareas).filter(x => !hechas[x.k]);
+  const ledger = `<p class="dz-stats">${plural(rango.length, "clase", "clases")} · ${plural(new Set(rango.map(e => e.alumno)).size, "alumno", "alumnos")} · <span style="color:var(--urgent)">${plural(avisos.length, "aviso", "avisos")}</span> · <span style="color:var(--terracota)">${plural(pendientes.length, "tarea pendiente", "tareas pendientes")}</span><button class="link" type="button" id="dzAbrir">Abrir todas</button></p>`;
+  const resumen = `<section class="section"><header><h2>${sem ? "Resumen de la semana" : "Resumen del día"}</h2></header><div class="dz-res">
     <div><h3 style="color:var(--urgent)">Avisos importantes</h3>${avisos.length ? `<ul>${avisos.map(x => `<li><b>${esc(x.e.alumno)}</b>${sem ? ` <span class="muted">(${fechaCorta(x.e.fecha)})</span>` : ""}: ${esc(x.t)}</li>`).join("")}</ul>` : `<p class="muted">Ninguno.</p>`}</div>
-    <div><h3 style="color:var(--burdeos)">Tareas para ti</h3>${tareas.length ? `<ul>${tareas.map(x => `<li><b>${esc(x.e.alumno)}</b>: ${esc(x.t)}</li>`).join("")}</ul>` : `<p class="muted">Ninguna.</p>`}</div></div></section>` : "";
+    <div><h3 style="color:var(--burdeos)">Tareas pendientes</h3>${pendientes.length ? `<ul class="dz-tareas">${pendientes.map(x => dzTareaLi(x, true)).join("")}</ul><p class="muted" style="font-size:.78rem;margin-top:6px">Todas las que tienes sin hacer, de cualquier día. Márcalas cuando las hagas.</p>` : `<p class="muted">Ninguna. ¡Todo hecho!</p>`}</div></div></section>`;
   let dias = "";
   if (sem) for (let i = 0; i < 7; i++) { const k = dzSumar(ini, i), l = rango.filter(e => e.fecha === k), n = DZ_DIAS[parse(k).getDay()];
-    dias += `<div class="dz-dia"><h3>${cap(n)} ${fechaCorta(k)}<span>${l.length ? plural(l.length, "clase", "clases") : ""}</span></h3>${l.length ? l.map(e => dzEntrada(e, false)).join("") : `<p class="muted dz-vacio">Sin anotaciones.</p>`}</div>`; }
-  else dias = rango.length ? `<div class="dz-dia">${rango.map(e => dzEntrada(e, rango.length <= 2)).join("")}</div>` : `<p class="empty">No hay anotaciones este día.</p>`;
-  return cab + nav + ledger + resumen + `<section class="section" style="gap:22px">${dias}</section>`;
+    if (l.length) dias += `<div class="dz-dia"><h3>${cap(n)} ${fechaCorta(k)}<span>${plural(l.length, "clase", "clases")}</span></h3>${l.map(e => dzEntrada(e)).join("")}</div>`; }
+  if (sem && !dias) dias = `<p class="empty">No hay anotaciones esta semana.</p>`;
+  else dias = rango.length ? `<div class="dz-dia">${rango.map(e => dzEntrada(e)).join("")}</div>` : `<p class="empty">No hay anotaciones este día.</p>`;
+  return cab + nav + ledger + resumen + `<section class="section dz-lista">${dias}</section>`;
 }
 function conectarDiario(v){
   v.querySelectorAll("[data-dzmodo]").forEach(b => b.onclick = () => { dzModo = b.dataset.dzmodo; try { localStorage.setItem("rincon-dzmodo", dzModo); } catch (e) {} render(); });
   v.querySelectorAll("[data-dzpaso]").forEach(b => b.onclick = () => { dzFecha = dzSumar(dzFecha, Number(b.dataset.dzpaso) * (dzModo === "semana" ? 7 : 1)); render(); });
   const h = v.querySelector("[data-dzhoy]"); if (h) h.onclick = () => { dzFecha = dzIso(new Date()); render(); };
+  const ab = v.querySelector("#dzAbrir"); if (ab) ab.onclick = () => { const ds = [...v.querySelectorAll(".dz-entry")], abrir = ds.some(d => !d.open); ds.forEach(d => d.open = abrir); ab.textContent = abrir ? "Cerrar todas" : "Abrir todas"; };
+  v.querySelectorAll("[data-dztarea]").forEach(c => c.onchange = () => marcarTarea(c.dataset.dztarea, c.checked));
   const f = v.querySelector("#dzClaveForm");
   if (f) f.onsubmit = async ev => {
     ev.preventDefault();
@@ -2812,7 +2829,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-12-02b");
+    const { agendaDemo } = await import("./demo.js?v=2026-12-02d");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2831,7 +2848,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-02b");
+    D = await import("./datos.js?v=2026-12-02d");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
