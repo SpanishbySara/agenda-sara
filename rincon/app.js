@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-02d";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-02d";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-02d";
+export const VERSION = "2026-12-02e";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-02e";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-02e";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -378,8 +378,8 @@ function dzEntrada(e){
 function vDiario(){
   pedirDiario();
   const intro = "Lo que Claude anota cada noche a las 21:40 a partir de tus clases en Zoom con Mis notas activado: qué hicisteis, deberes, próxima clase, avisos importantes y progreso de cada alumno.";
-  const seg = `<div class="seg" role="group" aria-label="Vista">${[["dia", "Día"], ["semana", "Semana"]].map(([v, l]) => `<button type="button" data-dzmodo="${v}" aria-pressed="${dzModo === v}">${l}</button>`).join("")}</div>`;
-  const cab = head("Mi espacio de profe", "Diario", intro, `<div class="headside">${seg}</div>`, "var(--burdeos)");
+  const seg = `<div class="seg dz-seg" role="group" aria-label="Ver el diario por día o por semana">${[["dia", "Vista diaria"], ["semana", "Vista semanal"]].map(([v, l]) => `<button type="button" data-dzmodo="${v}" aria-pressed="${dzModo === v}">${l}</button>`).join("")}</div>`;
+  const cab = head("Mi espacio de profe", "Diario", intro, "", "var(--burdeos)");
   const formClave = (txt) => `<div class="emptybox"><h2>Activa tu diario</h2><p>${txt}</p>
     <form id="dzClaveForm" class="dz-clave"><input id="dzClave" type="password" autocomplete="off" placeholder="Pega aquí la clave del diario" aria-label="Clave del diario"><button class="btn primary" type="submit">Guardar clave</button></form><p class="err" id="dzErr" hidden></p></div>`;
   if (DZ.estado === "sinclave") return cab + (puedeEscribir() ? formClave("Las notas de tus alumnos se guardan cifradas, porque GitHub es público. Pega la clave del diario que te dio Claude: se guarda en tu cuenta y solo hace falta hacerlo una vez.") : `<p class="empty">El diario no está disponible en esta vista.</p>`);
@@ -390,7 +390,7 @@ function vDiario(){
   if (!dzFecha) { const pas = L.filter(e => e.fecha <= hoy); dzFecha = pas.length ? pas[pas.length - 1].fecha : hoy; }
   const sem = dzModo === "semana", ini = sem ? dzLunes(dzFecha) : dzFecha, fin = sem ? dzSumar(ini, 6) : dzFecha;
   const etiqueta = sem ? `Semana del ${fechaCorta(ini)} al ${fechaCorta(fin)}` : dzLargo(dzFecha);
-  const nav = `<div class="dz-nav"><button class="btn sm" type="button" data-dzpaso="-1" aria-label="Anterior">‹</button><b>${esc(etiqueta)}</b><button class="btn sm" type="button" data-dzpaso="1" aria-label="Siguiente">›</button><button class="btn sm" type="button" data-dzhoy>Hoy</button></div>`;
+  const nav = `<div class="dz-nav">${seg}<span class="dz-nav-fecha"><button class="btn sm" type="button" data-dzpaso="-1" aria-label="${sem ? "Semana anterior" : "Día anterior"}">‹</button><span class="dz-etq"><small>${sem ? "Vista semanal" : "Vista diaria"}</small><b>${esc(etiqueta)}</b></span><button class="btn sm" type="button" data-dzpaso="1" aria-label="${sem ? "Semana siguiente" : "Día siguiente"}">›</button><button class="btn sm" type="button" data-dzhoy>${sem ? "Esta semana" : "Hoy"}</button></span></div>`;
   if (!L.length) return cab + nav + `<p class="empty">Todavía no hay anotaciones. La primera llegará esta noche a las 21:40, después de tus clases.</p>`;
   const rango = L.filter(e => e.fecha >= ini && e.fecha <= fin);
   const avisos = rango.flatMap(e => dzLista(e.avisos).map(t => ({ t, e }))), hechas = dzHechas(), pendientes = L.flatMap(dzTareas).filter(x => !hechas[x.k]);
@@ -2829,7 +2829,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-12-02d");
+    const { agendaDemo } = await import("./demo.js?v=2026-12-02e");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2848,7 +2848,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-02d");
+    D = await import("./datos.js?v=2026-12-02e");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
