@@ -1,7 +1,7 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-01b";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-01b";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-01b";
+export const VERSION = "2026-12-02a";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-02a";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-02a";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -97,6 +97,7 @@ const I = {
   toggle: '<rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="16" cy="12" r="3"/>',
   sliders: '<path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
   out: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l4-4-4-4M14 12H4"/>',
+  book: '<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10M9 8h5"/>',
   left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -108,7 +109,7 @@ function nav(){
     { title: "General", items: [["inicio", "Dashboard", "home"], ["calendario", "Calendario", "cal"]] },
     { title: "Mi espacio de profe", space: "profe", items: [
       ["profe-resumen", "Resumen docente", "sun"], ["profe-alumnos", "Mis alumnos", "users"], ["profe-perfiles", "Perfiles", "card"], ["profe-vincular", "Nombres sin vincular", "link", m.sinVincular.filter(x => pasaFiltroPriv(x.academiaId)).length],
-      ["profe-packs", "Packs y renovaciones", "layers"], ["profe-historial", "Historial de clases", "hist"], ["profe-horario", "Mi horario", "clock"],
+      ["profe-packs", "Packs y renovaciones", "layers"], ["profe-diario", "Diario de clases", "book"], ["profe-historial", "Historial de clases", "hist"], ["profe-horario", "Mi horario", "clock"],
       ["profe-actividad", "Mi actividad docente", "chart"], ["profe-factura", "Factura del mes", "receipt"]] },
     { title: "Jefa de estudios", space: "coord", items: [
       ["coord-resumen", "Resumen de coordinación", "sun"], ["coord-alumnado", "Alumnado", "users"], ["coord-matching", "Matching y agrupaciones", "compass"],
@@ -298,7 +299,22 @@ function vProfeAlumnos(){
       <td class="n">${pk ? pk.realizadas : dadas}</td><td class="n">${pk ? pk.restantes : "—"}</td>
       <td><span class="state st-${a.estado === "activo" ? "activo" : "pausa"}">${esc(ESTADOS_ALUMNO[a.estado] || a.estado)}</span></td></tr>`; }).join("")}</tbody></table>
     ${al.length ? "" : `<p class="empty">Ningún alumno coincide con estos filtros.</p>`}</div>`
-    : `<div class="emptybox"><h2>Todavía no hay fichas</h2><p>Tu agenda tiene ${plural(m.sinVincular.length, "nombre", "nombres")} de alumnos de LSI e Irene. Crea sus fichas desde <b>Nombres sin vincular</b>: el nombre, la academia y la fecha de la primera clase se rellenan solos.</p><button class="go" type="button" data-go="profe-vincular">Ver nombres de la agenda</button></div>`}`;
+    : `<div class="emptybox"><h2>Todavía no hay fichas</h2><p>Tu agenda tiene ${plural(m.sinVincular.length, "nombre", "nombres")} de alumnos de LSI e Irene. Crea sus fichas desde <b>Nombres sin vincular</b>: el nombre, la academia y la fecha de la primera clase se rellenan solos.</p><button class="go" type="button" data-go="profe-vincular">Ver nombres de la agenda</button></div>`}
+  ${(() => { const pas = pasadosAOtra().filter(a => pasaFiltro(a.academiaId)); return pas.length ? `<section class="section"><header><h2>Alumnos que has pasado a otra profe</h2><span class="muted" style="font-size:.8rem">${pas.length}</span></header>
+    <ul class="hist">${pas.map(a => { const x = asignacionActual(a.id); return `<li class="clic" data-ficha="${a.id}" tabindex="0"><span><b>${esc(nombreCompleto(a))}</b></span><span>${etiquetaProf(x.profesorId)} ${chip(a.academiaId)}</span><span class="muted">desde ${x.desde ? fechaCorta(x.desde) : "—"}</span></li>`; }).join("")}</ul>
+    <p class="muted" style="font-size:.8rem;margin:0">Sus clases contigo siguen en tu historial y en tu factura. Para que vuelvan, abre su ficha y cambia la profesora a «Sara (yo)».</p></section>` : ""; })()}`;
+}
+/** Alumnos que fueron míos y ahora tienen otra profesora. */
+const pasadosAOtra = () => { const mios = new Set(misAlumnos().map(a => a.id));
+  return (S.rincon.alumnos || []).filter(a => { if (mios.has(a.id)) return false; const x = asignacionActual(a.id); return x && x.profesorId && x.profesorId !== YO && asignacionesDe(a.id).some(y => y.profesorId === YO); })
+    .sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b), "es")); };
+
+/** Diario de clases: lo escribe Claude cada noche fuera de esta página (los datos de los alumnos no pasan por GitHub). */
+const URL_DIARIO = "https://claude.ai/artifact/8EhhxigNgNinNDudS8GqFf#profe-diario";
+function vDiario(){
+  return `${head("Mi espacio de profe", "Diario de clases", "Lo que Claude anota cada noche a las 21:40 a partir de tus clases en Zoom con Mis notas activado: qué hicisteis, deberes, próxima clase, avisos importantes y progreso de cada alumno.", "", "var(--burdeos)")}
+  <div class="emptybox"><h2>Tu diario está en Claude</h2><p>Se guarda en tu espacio privado de Claude para que las notas de tus alumnos no queden en GitHub, que es público. Allí lo ves por día y por semana.</p>
+    <a class="go" href="${URL_DIARIO}" target="_blank" rel="noopener">Abrir el diario de clases ↗</a></div>`;
 }
 
 function vVincular(){
@@ -2214,6 +2230,42 @@ const textoFranjas = d => (d && d.rotativos ? "Turnos rotativos" + (d.franjas &&
 const textoFranjasSolo = d => d && d.franjas && d.franjas.length ? agruparFranjas(d.franjas).map(f => { const ds = diasDeRango(f.dia); return `${ds.length > 1 ? (ds.length === 7 ? "Todos los días" : `${DIAS[ds[0]].slice(0, 3)}–${DIAS[ds[ds.length - 1]].slice(0, 3)}`) : DIAS[ds[0]].slice(0, 3)} ${f.inicio}–${f.fin}`; }).join(" · ") : "";
 const minutosHorario = h => (h || []).reduce((t, f) => t + Math.max(0, mins(f.fin) - mins(f.inicio)), 0);
 
+/** Cambiar la profesora de un alumno desde su ficha (también una profe nueva, que se guarda en Profesorado). */
+function formCambiarProf(a){
+  const act = asignacionActual(a.id), cur = act ? act.profesorId : "";
+  const m = modal(`
+    <h2>Profesora de ${esc(nombreCompleto(a))}</h2>
+    <form id="fcp" class="fgrid" novalidate>
+      <label class="field full">Profesora<select id="cp_prof">${cur ? "" : `<option value="" selected>Sin asignar</option>`}<option value="${YO}"${cur === YO ? " selected" : ""}>Sara (yo)</option>${profesoras().map(p => `<option value="${p.id}"${p.id === cur ? " selected" : ""}>${esc(p.nombre)}</option>`).join("")}<option value="__nueva">+ Añadir otra profe…</option></select></label>
+      <label class="field full" id="cp_nueva_box" hidden>Nombre de la nueva profe<input id="cp_nueva" maxlength="60" autocomplete="off"></label>
+      <p class="banner full" id="cp_aviso" hidden>${esc(a.nombre)} dejará de estar en Mis alumnos y pasará a «Alumnos que has pasado a otra profe». Sus clases contigo siguen en tu historial y en tu factura.</p>
+      <p class="muted full" style="font-size:.82rem;margin:0">Una profe nueva se guarda en Profesorado y ya saldrá en esta lista las próximas veces.</p>
+      <p class="err full" id="f_err" hidden></p>
+      <div class="mfoot full"><button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary">Guardar</button></div>
+    </form>`);
+  const sel = m.querySelector("#cp_prof"), box = m.querySelector("#cp_nueva_box"), av = m.querySelector("#cp_aviso");
+  sel.onchange = () => { box.hidden = sel.value !== "__nueva"; av.hidden = !(cur === YO && sel.value && sel.value !== YO); if (!box.hidden) m.querySelector("#cp_nueva").focus(); };
+  m.querySelector("#fcp").onsubmit = ev => {
+    ev.preventDefault();
+    const err = m.querySelector("#f_err"), fail = t => { err.textContent = t; err.hidden = false; };
+    let pid = sel.value, nombreP = "";
+    const cambios = [...baseInicial()];
+    if (pid === "__nueva") {
+      nombreP = m.querySelector("#cp_nueva").value.trim();
+      if (!nombreP) return fail("Escribe el nombre de la nueva profe.");
+      const ya = profesoras().find(p => p.nombre.trim().toLowerCase() === nombreP.toLowerCase());
+      if (ya) pid = ya.id;
+      else { pid = D.nuevoId("profesores", "pr");
+        cambios.push({ coleccion: "profesores", id: pid, nuevo: true, datos: { nombre: nombreP, esYo: false, academias: [a.academiaId], niveles: NIVELES.slice(), modalidades: ["individual", "pareja", "grupo3", "grupo4"], capacidadAlumnos: null, especialidades: [], observaciones: "", activo: true } }); }
+    }
+    if (!pid) return fail("Elige una profesora.");
+    if (pid === cur) return fail("Ya tiene esa profesora.");
+    cambios.push(...cambiosAsignar(a, pid, act ? act.modalidad : null, null));
+    const quien = pid === YO ? "" : (nombreP || nombreProf(pid));
+    guardar(cambios, "Cambiar profesora", pid === YO ? `${a.nombre} vuelve a Mis alumnos.` : `${a.nombre} pasa a ${quien}.`);
+  };
+}
+
 /** Cambios para asignar un profesor: cierra la asignación vigente y abre otra. */
 function cambiosAsignar(alumno, profesorId, modalidad, horario){
   const act = asignacionActual(alumno.id), hoy = hoyK(), out = [];
@@ -2443,7 +2495,7 @@ function pintarFicha(forzar = false){
     <dl class="facts">
       <div><dt>Academia</dt><dd>${esc(ac.nombre)}</dd></div><div><dt>Estado</dt><dd>${esc(ESTADOS_ALUMNO[a.estado] || a.estado || "—")}</dd></div>
       <div><dt>Nivel inicial</dt><dd>${esc(a.nivelInicial || "—")}</dd></div><div><dt>Forma de pago</dt><dd>${a.modoPago === "por_clase" ? "Clase a clase" : "Con pack"}</dd></div>
-      <div><dt>Profesor</dt><dd>${(() => { const x = asignacionActual(a.id); return x ? esc(nombreProf(x.profesorId)) : "Sin asignar"; })()}</dd></div><div><dt>Primera clase en la agenda</dt><dd>${st && st.consumos[0] ? fechaCorta(st.consumos[0].fecha) + " " + st.consumos[0].fecha.slice(0, 4) : "—"}</dd></div>
+      <div><dt>Profesora</dt><dd>${(() => { const x = asignacionActual(a.id); return x ? esc(nombreProf(x.profesorId)) : "Sin asignar"; })()}${puedeEscribir() ? ` <button class="link" type="button" id="f_prof">Cambiar</button>` : ""}</dd></div><div><dt>Primera clase en la agenda</dt><dd>${st && st.consumos[0] ? fechaCorta(st.consumos[0].fecha) + " " + st.consumos[0].fecha.slice(0, 4) : "—"}</dd></div>
       <div><dt>Nacionalidad</dt><dd>${esc(a.nacionalidad || "—")}</dd></div><div><dt>Lengua materna</dt><dd>${esc(a.lenguaMaterna || "—")}</dd></div>
       ${a.academiaId === "spanish-with-irene" ? `<div><dt>Clases anteriormente dadas</dt><dd>${st ? st.previasTarifa : 0}${st && st.previasAuto && st.previasAuto >= ((a.clasesPreviasTarifa || {}).clases || 0) ? ' <small class="muted">(de sus packs)</small>' : ""}</dd></div>
       <div><dt>Clases en total contigo</dt><dd>${st ? st.totalTarifa : 0} ${st && st.totalTarifa >= 12 ? "· ya cobras 19/23 €" : "· 17/21 € hasta la 12"}</dd></div>` : ""}
@@ -2478,6 +2530,7 @@ function pintarFicha(forzar = false){
   if (scrollFicha) $("#drawerRoot .dbody").scrollTop = scrollFicha;
   $("#fscrim").onclick = cerrarFicha; $("#f_close").onclick = cerrarFicha;
   const ed = $("#f_edit"); if (ed) ed.onclick = () => formFicha(a);
+  const fp = $("#f_prof"); if (fp) fp.onclick = () => formCambiarProf(a);
   const fu = $("#f_fusion"); if (fu) fu.onclick = () => formFusionar(a);
   const fb = $("#f_borrar"); if (fb) fb.onclick = () => eliminarFicha(a);
   document.querySelectorAll("#drawerRoot [data-clase]").forEach(li => { li.onclick = () => formClase(li.dataset.clase); li.onkeydown = e => { if (e.key === "Enter") formClase(li.dataset.clase); }; });
@@ -2499,7 +2552,7 @@ function pintarFicha(forzar = false){
 
 /* ================= router y pantallas ================= */
 const VISTAS = { inicio: vInicio, calendario: vCalendario, "profe-resumen": vProfeResumen, "profe-alumnos": vProfeAlumnos, "profe-vincular": vVincular,
-  "profe-historial": vHistorial, "conf-tipos": vTipos, "conf-academias": vAcademias, "profe-packs": vPacks, "conf-preferencias": vPreferencias, "profe-factura": vFactura, "profe-seguimiento": vSeguimiento, "profe-actividad": vActividad, "profe-perfiles": vPerfiles, "coord-resumen": vCoordResumen, "coord-alumnado": vAlumnado, "coord-profesorado": vProfesorado, "coord-matching": vMatching, "coord-grupos": vGrupos, "coord-incidencias": vIncidencias, "coord-informes": vInformes, "coord-horarios": vHorarioCoord, "profe-horario": vMiHorario };
+  "profe-historial": vHistorial, "conf-tipos": vTipos, "conf-academias": vAcademias, "profe-packs": vPacks, "conf-preferencias": vPreferencias, "profe-factura": vFactura, "profe-seguimiento": vSeguimiento, "profe-actividad": vActividad, "profe-perfiles": vPerfiles, "coord-resumen": vCoordResumen, "coord-alumnado": vAlumnado, "coord-profesorado": vProfesorado, "coord-matching": vMatching, "coord-grupos": vGrupos, "coord-incidencias": vIncidencias, "coord-informes": vInformes, "coord-horarios": vHorarioCoord, "profe-horario": vMiHorario, "profe-diario": vDiario };
 
 /** Agrupa los datos que llegan de golpe (por ejemplo al volver a la ventana) en un solo redibujado. */
 let renderPendiente = false;
@@ -2669,7 +2722,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo } = await import("./demo.js?v=2026-12-01b");
+    const { agendaDemo } = await import("./demo.js?v=2026-12-02a");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2688,7 +2741,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-01b");
+    D = await import("./datos.js?v=2026-12-02a");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
