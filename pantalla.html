@@ -545,7 +545,7 @@ function tick(){
   $("time").textContent = `${h}:${pad(d.getMinutes())}`;
   const ds = d.toLocaleDateString("es-ES", {weekday:"long", day:"numeric", month:"long"});
   $("date").textContent = ds.charAt(0).toUpperCase() + ds.slice(1);
-  $("greet").textContent = h < 6 ? "Noche tranquila. Una cosa cada vez." : h < 13 ? "Buenos días, un café y a empezar el día." : h < 20 ? "Buenas tardes. Vas muy bien, sigue así." : "Buenas noches. Hora de ir bajando el ritmo.";
+  $("greet").textContent = h < 6 ? "Noche tranquila. Una cosa cada vez." : h < 13 ? "Buenos días. Un café y a por el día." : h < 20 ? "Buenas tardes. Vas muy bien, sigue así." : "Buenas noches. Hora de ir bajando el ritmo.";
   if (!dayPinned && viewDay !== d.getDay()) viewDay = d.getDay();
   renderSched(); renderNow();
 }
