@@ -408,6 +408,7 @@ h2{font:400 clamp(22px,1.7vw,30px)/1.1 "Young Serif",Georgia,serif;margin:0;colo
 <main class="wrap">
  <div class="bar">
   <a class="pill" href="./" style="text-decoration:none;display:inline-flex;align-items:center">Abrir mi agenda</a>
+  <button class="pill" id="snowBtn" aria-pressed="false">Activar nieve</button>
   <button class="pill" id="bgBtn">Cambiar fondo</button>
   <button class="pill" id="bgReset" hidden>Quitar foto</button>
   <input type="file" id="bgFile" accept="image/*" hidden>
@@ -690,14 +691,26 @@ function place(){
 }
 const ro = new ResizeObserver(place); ro.observe(document.body);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let lastSnow = 0;
+let lastSnow = 0, snowOn = false, snowReq = 0;
+try { snowOn = localStorage.getItem("pantalla-nieve") === "si"; } catch (e) {}
+function setSnow(on){
+  snowOn = on;
+  try { localStorage.setItem("pantalla-nieve", on ? "si" : "no"); } catch (e) {}
+  $("snowBtn").textContent = on ? "Quitar nieve" : "Activar nieve";
+  $("snowBtn").setAttribute("aria-pressed", on ? "true" : "false");
+  cancelAnimationFrame(snowReq);
+  cx.clearRect(0, 0, cv.width, cv.height);
+  if (on) snowReq = requestAnimationFrame(snow);
+}
+$("snowBtn").addEventListener("click", () => setSnow(!snowOn));
 function snow(t){
-  if (!reduce) requestAnimationFrame(snow);
+  if (!snowOn) return;
+  if (!reduce) snowReq = requestAnimationFrame(snow);
   if (t - lastSnow < 42) return; lastSnow = t;
   cx.clearRect(0, 0, cv.width, cv.height); cx.fillStyle = "rgba(255,255,255,.85)";
   for (const f of flakes) { f.y += f.v*2.5; f.w += .025; f.x += Math.sin(f.w)*.7; if (f.y > box.h) { f.y = -4; f.x = Math.random()*box.w; } cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 7); cx.fill(); }
 }
-place(); requestAnimationFrame(snow);
+place(); setSnow(snowOn);
 
 tick(); setInterval(tick, 2000);
 initAgenda();
