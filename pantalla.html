@@ -37,6 +37,9 @@ button{cursor:pointer}
 @keyframes flick{0%{transform:scale(1,1) skewX(0)}50%{transform:scale(.94,1.08) skewX(3deg)}100%{transform:scale(1.04,.93) skewX(-3deg)}}
 .cflame{transform-box:fill-box;transform-origin:50% 100%;animation:flick .9s ease-in-out infinite alternate}
 .candleglow{animation:breathe 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.photo{position:absolute;inset:0;background:center/cover no-repeat;display:none}
+.scene.has-photo .photo{display:block}.scene.has-photo svg,.scene.has-photo .glow{display:none}
+.scene.has-photo::after{background:linear-gradient(90deg,rgba(10,6,3,.55),rgba(10,6,3,.15) 45%,rgba(10,6,3,.25))}
 .tw{animation:tw 3s ease-in-out infinite}@keyframes tw{50%{opacity:.35}}
 .steam{animation:steam 4s ease-in-out infinite}@keyframes steam{50%{opacity:.12;transform:translateY(-8px)}}
 .scene::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(20,12,6,.55),rgba(20,12,6,.1) 45%,rgba(20,12,6,.2));pointer-events:none}
@@ -385,6 +388,7 @@ button{cursor:pointer}
 <rect x="110" y="740" width="70" height="80" rx="10" fill="#2a1d16"/>
 <g stroke-width="6" stroke-linecap="round"><path d="M125 742 L115 700" stroke="#c9a25a"/><path d="M140 742 L142 694" stroke="#555"/><path d="M155 742 L170 704" stroke="#8a5a2a"/></g>
 </svg>
+<div class="photo" id="photo"></div>
 <canvas id="snow"></canvas>
 <div class="glow"></div>
 </div>
@@ -404,6 +408,9 @@ h2{font:400 clamp(22px,1.7vw,30px)/1.1 "Young Serif",Georgia,serif;margin:0;colo
 <main class="wrap">
  <div class="bar">
   <a class="pill" href="./" style="text-decoration:none;display:inline-flex;align-items:center">Abrir mi agenda</a>
+  <button class="pill" id="bgBtn">Cambiar fondo</button>
+  <button class="pill" id="bgReset" hidden>Quitar foto</button>
+  <input type="file" id="bgFile" accept="image/*" hidden>
   <button class="pill" id="fsBtn">Pantalla completa</button>
  </div>
 
@@ -648,6 +655,24 @@ $("loginForm").addEventListener("submit", async e => {
 
 }
 
+
+/* fondo con foto propia: se guarda en este navegador (IndexedDB), no se publica */
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open("pantalla-cozy", 1); r.onupgradeneeded = () => r.result.createObjectStore("bg"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function bgGet(){ try { const db = await idb(); return await new Promise(res => { const q = db.transaction("bg").objectStore("bg").get("foto"); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } }
+async function bgSet(blob){ try { const db = await idb(); await new Promise(res => { const t = db.transaction("bg", "readwrite"); blob ? t.objectStore("bg").put(blob, "foto") : t.objectStore("bg").delete("foto"); t.oncomplete = res; t.onerror = res; }); } catch (e) {} }
+let bgUrl = null;
+function showBg(blob){
+  if (bgUrl) { URL.revokeObjectURL(bgUrl); bgUrl = null; }
+  const sc = document.querySelector(".scene");
+  if (blob) { bgUrl = URL.createObjectURL(blob); $("photo").style.backgroundImage = `url("${bgUrl}")`; sc.classList.add("has-photo"); }
+  else { $("photo").style.backgroundImage = ""; sc.classList.remove("has-photo"); }
+  $("bgReset").hidden = !blob; place();
+}
+$("bgBtn").addEventListener("click", () => $("bgFile").click());
+$("bgFile").addEventListener("change", async () => { const f = $("bgFile").files[0]; if (!f || !f.type.startsWith("image/")) return; await bgSet(f); showBg(f); $("bgFile").value = ""; });
+$("bgReset").addEventListener("click", async () => { await bgSet(null); showBg(null); });
+bgGet().then(b => { if (b) showBg(b); });
+
 /* pantalla completa */
 $("fsBtn").addEventListener("click", async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch (e) {} });
 document.addEventListener("fullscreenchange", () => $("fsBtn").textContent = document.fullscreenElement ? "Salir de pantalla completa" : "Pantalla completa");
@@ -657,8 +682,9 @@ const cv = $("snow"), cx = cv.getContext("2d");
 let flakes = [], box = {w:0, h:0};
 function place(){
   const W = innerWidth, H = innerHeight, s = Math.max(W/1600, H/900), ox = (W - 1600*s)/2, oy = (H - 900*s)/2;
-  box = {w: 1460*s, h: 770*s};
-  Object.assign(cv.style, {left: (ox + 70*s) + "px", top: (oy + 26*s) + "px", width: box.w + "px", height: box.h + "px"});
+  const full = document.querySelector(".scene").classList.contains("has-photo");
+  box = full ? {w: W, h: H} : {w: 1460*s, h: 770*s};
+  Object.assign(cv.style, full ? {left: "0px", top: "0px", width: W + "px", height: H + "px"} : {left: (ox + 70*s) + "px", top: (oy + 26*s) + "px", width: box.w + "px", height: box.h + "px"});
   cv.width = box.w; cv.height = box.h;
   flakes = Array.from({length: 260}, () => ({x: Math.random()*box.w, y: Math.random()*box.h, r: Math.random()*3 + .8, v: Math.random()*.8 + .4, w: Math.random()*6}));
 }
