@@ -278,7 +278,7 @@ export function factura(resultado, datos, academiaId, mes){
       const ord = Math.max(...cuentan.map(c => c.ordinalTarifa));     // en pareja basta con que uno haya pasado el tramo
       const tr = tramo(t, ord);
       if (!tr || tr[mod] == null) { avisos.push({ eventId, texto: "La tarifa no tiene precio para este caso" }); continue; }
-      lineas.push({ eventId, fecha: cs[0].fecha, concepto: mod === "pareja" ? "Clase en pareja" : "Clase individual",
+      lineas.push({ eventId, alumnoIds: cuentan.map(c => c.alumnoId), fecha: cs[0].fecha, concepto: mod === "pareja" ? "Clase en pareja" : "Clase individual",
         detalle: cuentan.map(c => `${nombre(c.alumnoId)} (${c.ordinalTarifa}.ª)`).join(" y "), tramo: `${tr.desdeClase}${tr.hastaClase ? "–" + tr.hastaClase : "+"}`, importe: tr[mod] });
     }
   } else if (academiaId === "lsi-karmele") {

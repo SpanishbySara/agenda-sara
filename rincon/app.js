@@ -1,8 +1,8 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-02i";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-02i";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-02i";
-import { crearMaterial } from "./material.js?v=2026-12-02i";
+export const VERSION = "2026-12-03a";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-03a";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-03a";
+import { crearMaterial } from "./material.js?v=2026-12-03a";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -576,8 +576,16 @@ const euros = n => n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximum
 function vFactura(){
   if (modoPrivado) acFactura = "spanish-with-irene";
   const f = datosFactura(), irene = acFactura === "spanish-with-irene";
+  const m0 = modelo();
   const porPersona = new Map();
   for (const l of f.lineas) { const k = l.detalle.replace(/ \(\d+\.ª\)/g, ""); const x = porPersona.get(k) || { n: 0, total: 0 }; x.n++; x.total += l.importe; porPersona.set(k, x); }
+  // Spanish with Irene: una fila por alumno con sus clases individuales y en pareja del mes
+  const porAlumno = new Map();
+  if (irene) for (const l of f.lineas) for (const id of l.alumnoIds || []) {
+    const x = porAlumno.get(id) || { nombre: (a => a ? nombreCompleto(a) : "?")(m0.datos.alumnos.find(a => a.id === id)), ind: 0, par: 0 };
+    if (l.concepto === "Clase en pareja") x.par++; else x.ind++;
+    porAlumno.set(id, x);
+  }
   const ind = f.lineas.filter(l => l.concepto === "Clase individual").length, par = f.lineas.filter(l => l.concepto === "Clase en pareja").length;
   const packsL = f.lineas.filter(l => l.packId), sueltas = f.lineas.filter(l => !l.packId);
   return `${aviso()}
@@ -589,7 +597,7 @@ function vFactura(){
     <div><span class="v">${euros(f.total)}</span><span class="l">Total de ${esc(mesNombre(mesFactura))}</span></div>
     ${irene ? `<div><span class="v">${ind}</span><span class="l">Clases individuales</span></div><div><span class="v">${par}</span><span class="l">Clases en pareja</span></div>`
       : `<div><span class="v">${packsL.length}</span><span class="l">Packs comprados</span></div><div><span class="v">${sueltas.length}</span><span class="l">Clases sueltas</span></div>`}
-    <div><span class="v">${porPersona.size}</span><span class="l">${irene ? "Alumnos y parejas" : "Alumnos"}</span></div>
+    <div><span class="v">${irene ? porAlumno.size : porPersona.size}</span><span class="l">Alumnos</span></div>
   </div>
   ${f.avisos.length ? `<ul class="alerts">${f.avisos.map(t => `<li><span class="dot urgent"></span><div><b>${esc(t)}</b></div><span></span></li>`).join("")}</ul>` : ""}
   ${f.lineas.length ? `<div class="cols">
@@ -597,8 +605,11 @@ function vFactura(){
       <div class="twrap"><table class="fac"><thead><tr><th>Fecha</th><th>Concepto</th><th>${irene ? "Alumno (n.º de clase)" : "Alumno"}</th>${irene ? "<th>Tramo</th>" : ""}<th class="n">Importe</th></tr></thead>
       <tbody>${f.lineas.map(l => `<tr class="static"><td>${fechaCorta(l.fecha)}</td><td>${esc(l.concepto)}</td><td>${esc(l.detalle)}</td>${irene ? `<td>${l.tramo === "1–12" ? "1–12" : "13 en adelante"}</td>` : ""}<td class="n">${euros(l.importe)}</td></tr>`).join("")}</tbody>
       <tfoot><tr><td colspan="${irene ? 4 : 3}"><b>Total</b></td><td class="n"><b>${euros(f.total)}</b></td></tr></tfoot></table></div></section>
-    <section class="section"><header><h2>Por ${irene ? "alumno o pareja" : "alumno"}</h2></header>
-      <div class="twrap" style="border-top:0"><table class="fac" style="min-width:0"><tbody>${[...porPersona.entries()].sort((a, b) => b[1].total - a[1].total).map(([k, x]) => `<tr class="static"><td>${esc(k)}</td><td class="n muted">${x.n}</td><td class="n">${euros(x.total)}</td></tr>`).join("")}</tbody></table></div></section>
+    ${irene ? `<section class="section"><header><h2>Clases por alumno</h2><span class="muted" style="font-size:.8rem">${plural(porAlumno.size, "alumno", "alumnos")}</span></header>
+      <div class="twrap" style="border-top:0"><table class="fac" style="min-width:0"><thead><tr><th>Alumno</th><th class="n">Individual</th><th class="n">En pareja</th><th class="n">Total</th></tr></thead>
+      <tbody>${[...porAlumno.values()].sort((a, b) => (b.ind + b.par) - (a.ind + a.par) || a.nombre.localeCompare(b.nombre, "es")).map(x => `<tr class="static"><td>${esc(x.nombre)}</td><td class="n">${x.ind}</td><td class="n">${x.par}</td><td class="n"><b>${x.ind + x.par}</b></td></tr>`).join("")}</tbody></table></div>
+      <p class="muted" style="font-size:.78rem;margin:.6rem 0 0">Cada clase en pareja cuenta para los dos alumnos, pero se factura una sola vez.</p></section>` : `<section class="section"><header><h2>Por alumno</h2></header>
+      <div class="twrap" style="border-top:0"><table class="fac" style="min-width:0"><tbody>${[...porPersona.entries()].sort((a, b) => b[1].total - a[1].total).map(([k, x]) => `<tr class="static"><td>${esc(k)}</td><td class="n muted">${x.n}</td><td class="n">${euros(x.total)}</td></tr>`).join("")}</tbody></table></div></section>`}
   </div>` : `<p class="empty">No hay nada que facturar a ${esc(acad(acFactura).nombre)} en ${esc(mesNombre(mesFactura))}.</p>`}`;
 }
 function descargarCSV(){
@@ -2848,7 +2859,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-02i");
+    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-03a");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2868,7 +2879,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-02i");
+    D = await import("./datos.js?v=2026-12-03a");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
