@@ -134,6 +134,7 @@ test("«Alex- Joe» sin «workshop»: fichas individuales, una clase de cada pac
   assert.equal(r.sinVincular.length, 0);
   const f = factura(r, d, IRENE, "2026-11");
   assert.deepEqual(f.lineas.map(l => [l.concepto, l.importe]), [["Clase en pareja", 21], ["Clase individual", 17]]);
+  assert.deepEqual(f.lineas.map(l => l.alumnoIds), [["alex", "joe"], ["alex"]], "cada línea sabe qué alumnos cuentan");
 });
 
 /* ---------- packs ---------- */
