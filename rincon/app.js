@@ -1,8 +1,8 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-03a";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-03a";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-03a";
-import { crearMaterial } from "./material.js?v=2026-12-03a";
+export const VERSION = "2026-12-04a";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-04a";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-04a";
+import { crearMaterial } from "./material.js?v=2026-12-04a";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -586,6 +586,17 @@ function vFactura(){
     if (l.concepto === "Clase en pareja") x.par++; else x.ind++;
     porAlumno.set(id, x);
   }
+  // Importe del mes por alumno (solo clases individuales) o por pareja (precio de pareja, sin repartir)
+  const importeIrene = (titulo, col, concepto) => {
+    const g = new Map();
+    for (const l of f.lineas) if (l.concepto === concepto) { const k = l.detalle.replace(/ \(\d+\.ª\)/g, ""); const x = g.get(k) || { n: 0, total: 0 }; x.n++; x.total += l.importe; g.set(k, x); }
+    if (!g.size) return "";
+    const filas = [...g.entries()].sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0], "es"));
+    const tot = filas.reduce((t, [, x]) => t + x.total, 0);
+    return `<section class="section" style="margin-bottom:28px"><header><h2>${titulo}</h2><span class="muted" style="font-size:.8rem">${euros(tot)}</span></header>
+      <div class="twrap" style="border-top:0"><table class="fac" style="min-width:0"><thead><tr><th>${col}</th><th class="n">Clases</th><th class="n">Importe</th></tr></thead>
+      <tbody>${filas.map(([k, x]) => `<tr class="static"><td>${esc(k)}</td><td class="n">${x.n}</td><td class="n"><b>${euros(x.total)}</b></td></tr>`).join("")}</tbody></table></div></section>`;
+  };
   const ind = f.lineas.filter(l => l.concepto === "Clase individual").length, par = f.lineas.filter(l => l.concepto === "Clase en pareja").length;
   const packsL = f.lineas.filter(l => l.packId), sueltas = f.lineas.filter(l => !l.packId);
   return `${aviso()}
@@ -605,10 +616,11 @@ function vFactura(){
       <div class="twrap"><table class="fac"><thead><tr><th>Fecha</th><th>Concepto</th><th>${irene ? "Alumno (n.º de clase)" : "Alumno"}</th>${irene ? "<th>Tramo</th>" : ""}<th class="n">Importe</th></tr></thead>
       <tbody>${f.lineas.map(l => `<tr class="static"><td>${fechaCorta(l.fecha)}</td><td>${esc(l.concepto)}</td><td>${esc(l.detalle)}</td>${irene ? `<td>${l.tramo === "1–12" ? "1–12" : "13 en adelante"}</td>` : ""}<td class="n">${euros(l.importe)}</td></tr>`).join("")}</tbody>
       <tfoot><tr><td colspan="${irene ? 4 : 3}"><b>Total</b></td><td class="n"><b>${euros(f.total)}</b></td></tr></tfoot></table></div></section>
-    ${irene ? `<section class="section"><header><h2>Clases por alumno</h2><span class="muted" style="font-size:.8rem">${plural(porAlumno.size, "alumno", "alumnos")}</span></header>
+    ${irene ? `<div>${importeIrene("Individual por alumno", "Alumno", "Clase individual")}${importeIrene("En pareja", "Pareja", "Clase en pareja")}
+    <section class="section"><header><h2>Clases por alumno</h2><span class="muted" style="font-size:.8rem">${plural(porAlumno.size, "alumno", "alumnos")}</span></header>
       <div class="twrap" style="border-top:0"><table class="fac" style="min-width:0"><thead><tr><th>Alumno</th><th class="n">Individual</th><th class="n">En pareja</th><th class="n">Total</th></tr></thead>
       <tbody>${[...porAlumno.values()].sort((a, b) => (b.ind + b.par) - (a.ind + a.par) || a.nombre.localeCompare(b.nombre, "es")).map(x => `<tr class="static"><td>${esc(x.nombre)}</td><td class="n">${x.ind}</td><td class="n">${x.par}</td><td class="n"><b>${x.ind + x.par}</b></td></tr>`).join("")}</tbody></table></div>
-      <p class="muted" style="font-size:.78rem;margin:.6rem 0 0">Cada clase en pareja cuenta para los dos alumnos, pero se factura una sola vez.</p></section>` : `<section class="section"><header><h2>Por alumno</h2></header>
+      <p class="muted" style="font-size:.78rem;margin:.6rem 0 0">Cada clase en pareja cuenta para los dos alumnos, pero se factura una sola vez.</p></section></div>` : `<section class="section"><header><h2>Por alumno</h2></header>
       <div class="twrap" style="border-top:0"><table class="fac" style="min-width:0"><tbody>${[...porPersona.entries()].sort((a, b) => b[1].total - a[1].total).map(([k, x]) => `<tr class="static"><td>${esc(k)}</td><td class="n muted">${x.n}</td><td class="n">${euros(x.total)}</td></tr>`).join("")}</tbody></table></div></section>`}
   </div>` : `<p class="empty">No hay nada que facturar a ${esc(acad(acFactura).nombre)} en ${esc(mesNombre(mesFactura))}.</p>`}`;
 }
@@ -2859,7 +2871,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-03a");
+    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-04a");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2879,7 +2891,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-03a");
+    D = await import("./datos.js?v=2026-12-04a");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
