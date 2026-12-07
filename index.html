@@ -675,7 +675,7 @@ const DN = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"
 const DN3 = ["lun","mar","mié","jue","vie","sáb","dom"];
 const MN = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const LSKEY = "agenda-ele-v1";
-const APP_VERSION = "7-dic-f"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
+const APP_VERSION = "7-dic-g"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
 
 /* ---------- utils ---------- */
 const $ = s => document.querySelector(s);
@@ -1041,7 +1041,9 @@ function renderNotice(){
   const el = $("#notice");
   if (noticeMsg) { el.innerHTML = `<div class="notice" role="status"><p>${esc(noticeMsg)}</p></div>`; return; }
   if (Store.mode === "error") { el.innerHTML = `<div class="notice" role="alert"><p>${esc(Store.errorText)}</p></div>`; return; }
-  const legacy = legacyPending();
+  // El aviso para importar datos de la agenda anterior (sin inicio de sesión) se quitó el 7 dic 2026 a petición de Sara.
+  // La copia antigua de este navegador no se borra.
+  const legacy = [];
   if (legacy.length) {
     el.innerHTML = `<div class="notice"><p><b>Este navegador tiene ${legacy.length} ${legacy.length === 1 ? "elemento" : "elementos"} de tu agenda anterior</b> (clases, tareas y ajustes guardados antes de activar el inicio de sesión). ¿Quieres pasarlos a tu cuenta para verlos en todos tus dispositivos?</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="impLegacy">Importar a mi cuenta</button><button class="btn ghost" type="button" id="skipLegacy">Ahora no</button></div></div>`;
