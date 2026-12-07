@@ -258,7 +258,7 @@ button{cursor:pointer}
 .sheetbtn{justify-content:center;padding:13px 14px;font-size:1rem}
 .mbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;align-items:center;gap:10px;background:var(--surface);border-top:1px solid var(--line);
   padding:8px max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px))}
-.mseg{flex:1;display:grid;grid-template-columns:repeat(4,1fr)}
+.mseg{flex:1;display:grid;grid-template-columns:repeat(3,1fr)}
 .mseg button{padding:10px 4px;font-size:.9rem}
 .madd{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font-size:1.6rem;line-height:1;display:grid;place-items:center;box-shadow:0 4px 12px rgb(0 0 0 / .2)}
 @media (max-width:640px){
@@ -500,6 +500,39 @@ body[data-view="horas"] .side .panel, body[data-view="alumnos"] .side .panel{pad
 body[data-view="horas"] #status, body[data-view="alumnos"] #status, body[data-view="horas"] #legend, body[data-view="alumnos"] #legend{display:none}
 .st-head{display:flex;flex-direction:column;gap:6px;max-width:820px}
 .st-head p{margin:0}
+
+/* ---------- tablero de tareas ---------- */
+body[data-view="tareas"] .tasks{max-width:none}
+body[data-view="tareas"] #main{background:transparent;border:0}
+.tasks .tk-top,.tasks .tk-bar,.tasks .tk-add{max-width:820px}
+.tboard{display:grid;grid-template-columns:repeat(var(--n), minmax(150px, 1fr));gap:10px;overflow-x:auto;padding-bottom:4px}
+.tboard[style*="--n:1"]{grid-template-columns:minmax(0, 560px)}
+.tbcol{display:flex;flex-direction:column;gap:10px;min-width:0}
+.tbhead{border-radius:14px;padding:10px 6px;background:var(--surface);display:flex;flex-direction:column;align-items:center;gap:1px}
+.tbhead .dname{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.tbhead .dnum{font-family:var(--font-display);font-size:1.2rem;font-weight:500;line-height:1.15}
+.tbhead .tcount{font-size:.7rem;color:var(--ink-3)}
+.tbcol.today .tbhead{background:#141414;color:#fff}
+.tbcol.today .tbhead .tcount{color:#d9d0bf}
+.tbcol.wkend .tbhead{background:transparent;color:var(--ink-3)}
+.tbcards{display:flex;flex-direction:column;gap:8px;min-height:90px;border-radius:14px}
+.tbcol.wkend .tbcards{background:#efe7d8;padding:6px}
+.tcard{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:12px;background:color-mix(in srgb, var(--tc) 70%, #fffaf0);color:#141414}
+.tcard.done{opacity:.7}
+.tcard.done .ttext{text-decoration:line-through}
+.tcheck{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #141414;background:#fffaf0;padding:0;display:grid;place-items:center;cursor:pointer}
+.tcheck[aria-pressed="true"]{background:#141414}
+.tcheck[aria-pressed="true"]::after{content:"";width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.ttext{border:0;background:transparent;padding:1px 0 0;text-align:left;font-weight:500;font-size:.9rem;line-height:1.3;color:inherit;cursor:pointer;min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:2px}
+.ttext small{font-weight:400;font-size:.72rem;color:#4d463b}
+.tbadd{border:1.5px dashed var(--line);background:transparent;border-radius:14px;padding:8px;color:var(--ink-3);font-size:.82rem;cursor:pointer}
+.tbadd:hover{background:var(--surface)}
+@media (max-width:640px){
+  .tboard{grid-template-columns:minmax(0,1fr);overflow:visible}
+  .tbcol{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:start}
+  .tbcol.wkend .tbcards{background:transparent;padding:0}
+  .tbcards{min-height:0}
+}
 </style>
 
 <div class="boot" id="boot">Cargando…</div>
@@ -528,7 +561,6 @@ body[data-view="horas"] #status, body[data-view="alumnos"] #status, body[data-vi
 <nav class="sidenav" id="sidenav" aria-label="Secciones">
   <div class="sn-brand">Agenda ELE</div>
   <div class="sn-h">Mi agenda</div>
-  <button type="button" data-goview="tarjetas"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z"/></svg>Tarjetas</button>
   <button type="button" data-goview="dia"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/></svg>Día</button>
   <button type="button" data-goview="semana"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4"/></svg>Semana</button>
   <button type="button" data-goview="mes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M10 10v10M15 10v10"/></svg>Mes</button>
@@ -567,7 +599,6 @@ body[data-view="horas"] #status, body[data-view="alumnos"] #status, body[data-vi
     <div class="seg" role="group" aria-label="Vista">
       <button type="button" data-view="dia">Día</button>
       <button type="button" data-view="semana">Semana</button>
-      <button type="button" data-view="tarjetas">Tarjetas</button>
       <button type="button" data-view="mes">Mes</button>
     </div>
   </div>
@@ -590,7 +621,6 @@ body[data-view="horas"] #status, body[data-view="alumnos"] #status, body[data-vi
     <div class="seg mseg" role="group" aria-label="Vista">
       <button type="button" data-view="dia">Día</button>
       <button type="button" data-view="semana">Semana</button>
-      <button type="button" data-view="tarjetas">Tarjetas</button>
       <button type="button" data-view="mes">Mes</button>
     </div>
     <button type="button" class="madd" id="mAdd" aria-label="Añadir clase o tarea">+</button>
@@ -645,7 +675,7 @@ const DN = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"
 const DN3 = ["lun","mar","mié","jue","vie","sáb","dom"];
 const MN = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const LSKEY = "agenda-ele-v1";
-const APP_VERSION = "7-dic-e"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
+const APP_VERSION = "7-dic-f"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
 
 /* ---------- utils ---------- */
 const $ = s => document.querySelector(s);
@@ -719,7 +749,8 @@ const Store = {
 };
 
 /* ---------- state ---------- */
-const VIEWS = ["dia","semana","tarjetas","mes","tareas","urgente","horas","alumnos"];
+const VIEWS = ["dia","semana","mes","tareas","urgente","horas","alumnos"];
+if (location.hash === "#tarjetas") history.replaceState(null, "", "#semana");
 let taskRange = "dia";
 try { const r = localStorage.getItem("agenda-ele-v1-tr"); if (["dia","semana","mes"].includes(r)) taskRange = r; } catch(e){}
 const rangeView = () => state.view === "tareas" ? taskRange : (state.view === "horas" || state.view === "alumnos") ? "mes" : state.view;
@@ -856,11 +887,7 @@ function renderTasks(){
       <input id="tkDate" type="date" value="${defDate}" min="${f}" max="${t}" aria-label="Día de la tarea"${taskRange === "dia" ? " hidden" : ""}>
       <button class="btn primary" type="submit">Añadir</button>
     </form>
-    ${days.length ? days.map(k => { const ts = Store.todosOn(k), d = parse(k), dn = ts.filter(x => x.done).length;
-      return `<section class="tk-day${k === todayKey() ? " today" : ""}">
-        <div class="tk-dh"><span>${esc(fmtLong(d))}${k === todayKey() ? " · hoy" : ""}</span><span class="eyebrow">${dn}/${ts.length}</span></div>
-        <ul class="tlist">${ts.map(x => todoItem(x)).join("")}</ul></section>`; }).join("")
-      : `<p class="empty tk-empty">No tienes tareas ${label}. Escribe una arriba y pulsa «Añadir».</p>`}
+    ${taskBoard(from, to)}
   </div>`;
   const inp = main.querySelector("#tkText"); inp.value = prevText;
   main.querySelectorAll("[data-tr]").forEach(b => b.onclick = () => { taskRange = b.dataset.tr; try { localStorage.setItem("agenda-ele-v1-tr", taskRange); } catch(e){} render(); });
@@ -872,6 +899,38 @@ function renderTasks(){
     main.querySelector("#tkText")?.focus();
   };
   wireTodos(main);
+  main.querySelectorAll("[data-tgb]").forEach(b => b.onclick = () => { const x = Store.items.get(b.dataset.tgb); if (x) Store.put(Object.assign({}, x, { done: !x.done })); });
+  main.querySelectorAll("[data-tadd]").forEach(b => b.onclick = () => { state.cursor = parse(b.dataset.tadd); openTodo(null); });
+}
+const TASK_COLORS = ["#f5d76e", "#b4c7ec", "#c8e0c2", "#f7c8e0", "#ebe1cf"];
+const taskColor = id => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return TASK_COLORS[h % TASK_COLORS.length]; };
+// Tablero: una columna por día (Hoy y Semana) o por semana (Mes); cada tarea es una tarjeta.
+function taskBoard(from, to){
+  const tk = todayKey(), cols = [];
+  if (taskRange === "mes") {
+    for (let s0 = startOfWeek(from); s0 <= to; s0 = addDays(s0, 7)) {
+      const a = s0 < from ? from : s0, e0 = addDays(s0, 6), b = e0 > to ? to : e0;
+      cols.push({ title: `Semana ${isoWeek(s0)}`, sub: `${a.getDate()}–${b.getDate()} ${MN[b.getMonth()].slice(0,3)}`, f: key(a), t: key(b), today: tk >= key(a) && tk <= key(b), add: tk >= key(a) && tk <= key(b) ? tk : key(a), showDay: true });
+    }
+  } else {
+    const n = taskRange === "dia" ? 1 : 7;
+    for (let i = 0; i < n; i++) { const d = addDays(from, i), k = key(d); cols.push({ title: DN3[dow(d)], sub: String(d.getDate()), f: k, t: k, today: k === tk, add: k, wkend: n === 7 && i >= 5 }); }
+  }
+  return `<div class="tboard" style="--n:${cols.length}">` + cols.map(c => {
+    const ts = Store.todos().filter(x => x.date >= c.f && x.date <= c.t).sort((a, b) => (a.done - b.done) || a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0));
+    const dn = ts.filter(x => x.done).length;
+    return `<div class="tbcol${c.today ? " today" : ""}${c.wkend ? " wkend" : ""}">
+      <div class="tbhead"><span class="dname">${esc(c.title)}</span><span class="dnum">${esc(c.sub)}</span><span class="tcount">${ts.length ? `${dn}/${ts.length} hechas` : "&nbsp;"}</span></div>
+      <div class="tbcards">
+        ${ts.map(x => `<div class="tcard${x.done ? " done" : ""}" style="--tc:${x.done ? "#e3dccd" : taskColor(x.id)}">
+          <button type="button" class="tcheck" data-tgb="${esc(x.id)}" aria-pressed="${x.done}" aria-label="${x.done ? "Desmarcar" : "Marcar como hecha"}: ${esc(x.text)}"></button>
+          <button type="button" class="ttext" data-te="${esc(x.id)}">${esc(x.text)}${c.showDay ? `<small>${esc(fmtShort(parse(x.date)))}</small>` : ""}</button>
+        </div>`).join("")}
+        ${ts.length ? "" : `<span class="cempty">Sin tareas</span>`}
+        <button type="button" class="tbadd" data-tadd="${c.add}">+ Añadir</button>
+      </div>
+    </div>`;
+  }).join("") + `</div>`;
 }
 /* ---------- vista «Tarjetas» ---------- */
 const CARD_ICONS = {
