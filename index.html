@@ -606,7 +606,7 @@ const DN = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"
 const DN3 = ["lun","mar","mié","jue","vie","sáb","dom"];
 const MN = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const LSKEY = "agenda-ele-v1";
-const APP_VERSION = "7-dic-b"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
+const APP_VERSION = "7-dic-c"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
 
 /* ---------- utils ---------- */
 const $ = s => document.querySelector(s);
@@ -706,22 +706,12 @@ function shift(dir){
 function select(k, toDay){ state.cursor = parse(k); if (toDay) setView("dia"); else render(); }
 
 /* ---------- render ---------- */
-const PALETTES = ["crema", "beige", "celeste", "blanco"];
+// Toda la agenda usa un solo diseño: «Crema», el de la vista Tarjetas (7 dic 2026).
+const PALETTES = ["crema"];
 function currentPalette(){
-  const s = Store.items.get("settings-tema");
-  if (s && PALETTES.includes(s.palette)) return s.palette;
-  try { const v = localStorage.getItem(LSKEY + "-pal"); if (PALETTES.includes(v)) return v; } catch(e){}
   return "crema";
 }
-// Una sola vez: al estrenar el diseño crema (7 dic 2026) se activa para todos tus dispositivos. Se puede cambiar en Diseño.
-function adoptCrema(){
-  if (Store.mode !== "cloud" || !Store.serverChecked) return;
-  try { if (localStorage.getItem(LSKEY + "-crema1")) return; localStorage.setItem(LSKEY + "-crema1", "1"); } catch(e){ return; }
-  const s = Store.items.get("settings-tema");
-  if (!s || !s.cremaAdopted) Store.put({ id: "settings-tema", kind: "settings", palette: "crema", cremaAdopted: true });
-}
 function applyPalette(){
-  adoptCrema();
   const p = currentPalette();
   document.documentElement.setAttribute("data-palette", p);
   document.querySelectorAll("[data-pal]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pal === p)));
