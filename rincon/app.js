@@ -1,8 +1,8 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-04a";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-04a";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-04a";
-import { crearMaterial } from "./material.js?v=2026-12-04a";
+export const VERSION = "2026-12-04b";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-04b";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-04b";
+import { crearMaterial } from "./material.js?v=2026-12-04b";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -591,14 +591,19 @@ function vFactura(){
   const grupoIrene = (titulo, concepto) => {
     const g = new Map();
     for (const l of f.lineas) if (l.concepto === concepto) {
-      const quien = l.detalle.replace(/ \(\d+\.ª\)/g, ""), k = quien + "|" + l.tramo + "|" + l.importe;
-      const x = g.get(k) || { quien, tramo: l.tramo, precio: l.importe, n: 0, total: 0 }; x.n++; x.total += l.importe; g.set(k, x);
+      const quien = l.detalle.replace(/ \(\d+\.ª\)/g, "");
+      const x = g.get(quien) || { quien, tramos: new Map(), n: 0, total: 0 }; x.n++; x.total += l.importe;
+      const tk = l.tramo + "|" + l.importe, t = x.tramos.get(tk) || { tramo: l.tramo, precio: l.importe, n: 0 }; t.n++; x.tramos.set(tk, t);
+      g.set(quien, x);
     }
     if (!g.size) return "";
-    const filas = [...g.values()].sort((a, b) => a.quien.localeCompare(b.quien, "es") || (a.tramo < b.tramo ? -1 : 1));
+    const filas = [...g.values()].sort((a, b) => a.quien.localeCompare(b.quien, "es"));
+    const ts = x => [...x.tramos.values()].sort((a, b) => parseInt(a.tramo, 10) - parseInt(b.tramo, 10) || a.precio - b.precio);
+    const tramoCol = x => [...new Set(ts(x).map(t => tramoTxt(t.tramo)))].join(" y ");
+    const precioCol = x => { const t = ts(x); return t.length === 1 ? euros(t[0].precio) : t.map(y => `${y.n} × ${euros(y.precio)}`).join(" + "); };
     const n = filas.reduce((t, x) => t + x.n, 0), tot = filas.reduce((t, x) => t + x.total, 0);
     return `<tr class="static grp"><td colspan="5"><b>${titulo}</b></td></tr>
-      ${filas.map(x => `<tr class="static"><td>${esc(x.quien)}</td><td>${tramoTxt(x.tramo)}</td><td class="n">${x.n}</td><td class="n muted">${euros(x.precio)}</td><td class="n"><b>${euros(x.total)}</b></td></tr>`).join("")}
+      ${filas.map(x => `<tr class="static"><td>${esc(x.quien)}</td><td>${tramoCol(x)}</td><td class="n">${x.n}</td><td class="n muted">${precioCol(x)}</td><td class="n"><b>${euros(x.total)}</b></td></tr>`).join("")}
       <tr class="static"><td colspan="2" class="muted">Subtotal ${titulo.toLowerCase()}</td><td class="n muted">${n}</td><td></td><td class="n">${euros(tot)}</td></tr>`;
   };
   const ind = f.lineas.filter(l => l.concepto === "Clase individual").length, par = f.lineas.filter(l => l.concepto === "Clase en pareja").length;
@@ -2879,7 +2884,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-04a");
+    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-04b");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2899,7 +2904,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-04a");
+    D = await import("./datos.js?v=2026-12-04b");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
