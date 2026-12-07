@@ -432,6 +432,37 @@ body[data-view="tarjetas"] .brand h1{font-size:2.1rem}
   .sidenav .sn-out{margin-top:auto}
   body.has-sidenav #btnDesign, body.has-sidenav #btnLogout{display:none}
 }
+
+/* ---------- Paleta «Crema»: el diseño de Tarjetas para toda la agenda ---------- */
+html:root[data-palette="crema"]{
+  --bg:#f7f0e3; --surface:#fffaf0; --surface-2:#eee5d4; --line:#ddd1bb; --line-2:#e8dfcd;
+  --ink:#141414; --ink-2:#4d463b; --ink-3:#6e6455;
+  --accent:#141414; --accent-ink:#ffffff; --accent-soft:#f3e3c6;
+  --ok:#2e7d4f; --warn:#a85d14; --danger:#c0303b;
+  --font-body:"DM Sans", "Inter", system-ui, sans-serif; --radius:18px; color-scheme:light}
+[data-palette="crema"] .btn,[data-palette="crema"] .seg,[data-palette="crema"] .seg button,[data-palette="crema"] .madd{border-radius:999px}
+[data-palette="crema"] .seg button[aria-pressed="true"]{background:#141414;color:#fff;box-shadow:none}
+[data-palette="crema"] .brand h1{font-size:2.1rem}
+[data-palette="crema"] .panel{border:0}
+[data-palette="crema"] #main.panel{background:transparent}
+[data-palette="crema"] .grid-scroll{background:var(--surface);border-radius:18px}
+[data-palette="crema"] .tg-head.today{background:#141414;color:#fff;border-radius:14px}
+[data-palette="crema"] .tg-head.today .dname,[data-palette="crema"] .tg-head.today .tcount,[data-palette="crema"] .tg-head.today .tcount b,[data-palette="crema"] .tg-head.today .dnum{color:#fff}
+[data-palette="crema"] .tg-col.today{background-color:transparent}
+[data-palette="crema"] .ev{border-radius:12px;padding:6px 9px;background:color-mix(in srgb, var(--c) 26%, #fffaf0);box-shadow:none;color:#141414}
+[data-palette="crema"] .ev:hover{background:color-mix(in srgb, var(--c) 36%, #fffaf0)}
+[data-palette="crema"] .now{height:0;background:transparent;border-top:1.5px dashed #6e6455}
+[data-palette="crema"] .now::before{background:#f7c8e0;width:10px;height:10px;left:-5px;top:-6px}
+[data-palette="crema"] .mgrid{background:var(--surface);border-radius:18px;overflow:hidden}
+[data-palette="crema"] .mcell.today .mnum{background:#141414;color:#fff}
+[data-palette="crema"] .mcell.sel{background:#f3e3c6}
+[data-palette="crema"] .wday{border-bottom:0;border-radius:14px;margin-bottom:6px;background:var(--surface)}
+[data-palette="crema"] .wday.today{background:#fffaf0;box-shadow:inset 0 0 0 2px #141414}
+[data-palette="crema"] .wev{border-radius:12px;box-shadow:none;background:color-mix(in srgb, var(--c) 26%, #fffaf0)}
+[data-palette="crema"] .modal{border-radius:22px}
+[data-palette="crema"] .mbar{background:#fffaf0}
+[data-palette="crema"] .titem{border-radius:10px}
+[data-palette="crema"] .mev{border-radius:999px;padding:2px 8px;box-shadow:none;background:color-mix(in srgb, var(--c) 30%, #fffaf0)}
 </style>
 
 <div class="boot" id="boot">Cargando…</div>
@@ -575,7 +606,7 @@ const DN = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"
 const DN3 = ["lun","mar","mié","jue","vie","sáb","dom"];
 const MN = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const LSKEY = "agenda-ele-v1";
-const APP_VERSION = "7-dic-a"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
+const APP_VERSION = "7-dic-b"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
 
 /* ---------- utils ---------- */
 const $ = s => document.querySelector(s);
@@ -675,21 +706,29 @@ function shift(dir){
 function select(k, toDay){ state.cursor = parse(k); if (toDay) setView("dia"); else render(); }
 
 /* ---------- render ---------- */
-const PALETTES = ["beige", "celeste", "blanco"];
+const PALETTES = ["crema", "beige", "celeste", "blanco"];
 function currentPalette(){
   const s = Store.items.get("settings-tema");
   if (s && PALETTES.includes(s.palette)) return s.palette;
   try { const v = localStorage.getItem(LSKEY + "-pal"); if (PALETTES.includes(v)) return v; } catch(e){}
-  return "beige";
+  return "crema";
+}
+// Una sola vez: al estrenar el diseño crema (7 dic 2026) se activa para todos tus dispositivos. Se puede cambiar en Diseño.
+function adoptCrema(){
+  if (Store.mode !== "cloud" || !Store.serverChecked) return;
+  try { if (localStorage.getItem(LSKEY + "-crema1")) return; localStorage.setItem(LSKEY + "-crema1", "1"); } catch(e){ return; }
+  const s = Store.items.get("settings-tema");
+  if (!s || !s.cremaAdopted) Store.put({ id: "settings-tema", kind: "settings", palette: "crema", cremaAdopted: true });
 }
 function applyPalette(){
+  adoptCrema();
   const p = currentPalette();
   document.documentElement.setAttribute("data-palette", p);
   document.querySelectorAll("[data-pal]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pal === p)));
 }
 function setPalette(p){
   try { localStorage.setItem(LSKEY + "-pal", p); } catch(e){}
-  Store.put({ id: "settings-tema", kind: "settings", palette: p });
+  Store.put({ id: "settings-tema", kind: "settings", palette: p, cremaAdopted: true });
 }
 /* ---------- móvil ---------- */
 const mobileMQ = window.matchMedia("(max-width: 640px)");
@@ -1610,6 +1649,7 @@ $("#today").onclick = () => { state.cursor = new Date(); render(); };
 $("#btnNewEvent").onclick = () => openEvent(null);
 $("#btnNewTodo").onclick = () => openTodo(null);
 const PAL_INFO = {
+  crema: { name: "Crema (diseño Tarjetas)", desc: "Fondo crema, tarjetas de colores suaves y botones redondeados.", a: "#f7f0e3", b: "#141414" },
   beige: { name: "Chocolate y beige", desc: "Fondo chocolate con detalles en beige.", a: "#3a2518", b: "#e6cfa8" },
   celeste: { name: "Celeste y burdeos", desc: "Fondo celeste con detalles en burdeos.", a: "#d6eaf6", b: "#7a1e33" },
   blanco: { name: "Blanco y negro", desc: "Fondo blanco con letras negras.", a: "#ffffff", b: "#000000" }
