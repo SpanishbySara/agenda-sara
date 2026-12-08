@@ -430,7 +430,8 @@ export function crearMaterial(ctx){
   return {
     grupo: () => ({ title: "Creación de material", space: "mat", items: [
       ["mat-unidades", "Unidades didácticas", "book"], ["mat-talleres", "Talleres", "spark"], ["mat-mapa", "Mapa del curso", "map"],
-      ["mat-ideas", "Banco de ideas", "bulb", (S.rincon.ideas || []).filter(i => !i.usada).length || ""], ["mat-extra", "Contenido extra", "gift"]] }),
+      ["mat-ideas", "Banco de ideas", "bulb", (S.rincon.ideas || []).filter(i => !i.usada).length || ""], ["mat-extra", "Contenido extra", "gift"],
+      ["https://spanishbysara.github.io/recursos-interactivos-espanol/", "Recursos interactivos", "spark"]] }),
     vistas: { "mat-unidades": vUnidades, "mat-talleres": vTalleres, "mat-mapa": vMapa, "mat-ideas": vIdeas, "mat-extra": vExtras },
     conectar
   };

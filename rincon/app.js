@@ -1,8 +1,8 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-04b";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-04b";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-04b";
-import { crearMaterial } from "./material.js?v=2026-12-04b";
+export const VERSION = "2026-12-08a";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-08a";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-08a";
+import { crearMaterial } from "./material.js?v=2026-12-08a";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -124,7 +124,9 @@ function nav(){
 function renderNav(cur){
   $("#nav").innerHTML = (modoPrivado ? "" : `<a class="nav agenda-link" href="./" target="_blank" rel="noopener">${ic("cal")}<span>Mi agenda</span><span class="ext" aria-hidden="true">↗</span></a>`) + nav().map(g => `<div class="navgrp"${g.space ? ` data-space="${g.space}"` : ""}>
     <span class="eyebrow">${esc(g.title)}</span>
-    ${g.items.map(([id, label, icon, badge]) => `<a class="nav" href="#${id}" style="--accent:var(${g.space === "coord" ? "--oliva" : g.space === "mat" ? "--terracota" : "--burdeos"})"${id === cur ? ' aria-current="page"' : ""}>${ic(icon)}<span>${esc(label)}</span>${badge ? `<span class="badge">${badge}</span>` : ""}</a>`).join("")}
+    ${g.items.map(([id, label, icon, badge]) => id.startsWith("http")
+      ? `<a class="nav" href="${esc(id)}" target="_blank" rel="noopener" style="--accent:var(--terracota)">${ic(icon)}<span>${esc(label)}</span><span class="ext" aria-hidden="true">↗</span></a>`
+      : `<a class="nav" href="#${id}" style="--accent:var(${g.space === "coord" ? "--oliva" : g.space === "mat" ? "--terracota" : "--burdeos"})"${id === cur ? ' aria-current="page"' : ""}>${ic(icon)}<span>${esc(label)}</span>${badge ? `<span class="badge">${badge}</span>` : ""}</a>`).join("")}
   </div>`).join("") + `<span class="version">Versión ${VERSION}</span>` + (S.sesion === "dentro" ? `<button class="nav" type="button" id="logout">${ic("out")}<span>Cerrar sesión</span></button>` : "");
   const lo = $("#logout");
   if (lo) lo.onclick = async () => { lo.disabled = true; await D.salir(); };
@@ -2884,7 +2886,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-04b");
+    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-08a");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2904,7 +2906,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-04b");
+    D = await import("./datos.js?v=2026-12-08a");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
