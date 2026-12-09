@@ -31,3 +31,7 @@ test("textoPlano quita el formato y respeta los saltos de línea", () => {
   assert.equal(textoPlano('<div><b>Muy</b> bien &amp; <mark class="hl-verde">contento</mark></div><div>Otra</div>'), "Muy bien & contento\nOtra\n");
   assert.ok(pasaFiltroReunion({ alumno: "Ana", notas: "<b>subjuntivo</b>", formato: "html" }, { q: "subjuntivo" }));
 });
+
+test("busca también en las notas tomadas durante la reunión", () => {
+  assert.ok(pasaFiltroReunion({ alumno: "Ana", enVivo: "<div>prefiere los <b>martes</b></div>", formato: "html" }, { q: "martes" }));
+});
