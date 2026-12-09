@@ -1,8 +1,9 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-08a";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-08a";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-08a";
-import { crearMaterial } from "./material.js?v=2026-12-08a";
+export const VERSION = "2026-12-09a";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-09a";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-09a";
+import { crearMaterial } from "./material.js?v=2026-12-09a";
+import { crearReuniones } from "./reuniones.js?v=2026-12-09a";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -109,7 +110,7 @@ function nav(){
   return [
     { title: "General", items: [["inicio", "Dashboard", "home"], ["calendario", "Calendario", "cal"]] },
     { title: "Mi espacio de profe", space: "profe", items: [
-      ["profe-resumen", "Resumen docente", "sun"], ["profe-alumnos", "Mis alumnos", "users"], ["profe-perfiles", "Perfiles", "card"], ["profe-vincular", "Nombres sin vincular", "link", m.sinVincular.filter(x => pasaFiltroPriv(x.academiaId)).length],
+      ["profe-resumen", "Resumen docente", "sun"], REU.item, ["profe-alumnos", "Mis alumnos", "users"], ["profe-perfiles", "Perfiles", "card"], ["profe-vincular", "Nombres sin vincular", "link", m.sinVincular.filter(x => pasaFiltroPriv(x.academiaId)).length],
       ["profe-packs", "Packs y renovaciones", "layers"], ["profe-diario", "Diario", "book"], ["profe-historial", "Historial de clases", "hist"], ["profe-horario", "Mi horario", "clock"],
       ["profe-actividad", "Mi actividad docente", "chart"], ["profe-factura", "Factura del mes", "receipt"]] },
     { title: "Jefa de estudios", space: "coord", items: [
@@ -2712,9 +2713,12 @@ function pintarFicha(forzar = false){
 /* ================= creación de material ================= */
 const MAT = crearMaterial({ S, esc, head, aviso, modal, guardar, confirmar, puedeEscribir, render: () => render(), hoyK, fechaCorta, sinId, ic, I,
   nuevoId: (c, p) => D.nuevoId(c, p) });
+/* ================= reuniones con alumnos ================= */
+const REU = crearReuniones({ S, esc, head, aviso, modal, guardar, confirmar, puedeEscribir, render: () => render(), hoyK, fechaCorta, sinId, ic, I,
+  nombreCompleto, pasaFiltroPriv, nuevoId: (c, p) => D.nuevoId(c, p) });
 
 const VISTAS = { inicio: vInicio, calendario: vCalendario, "profe-resumen": vProfeResumen, "profe-alumnos": vProfeAlumnos, "profe-vincular": vVincular,
-  "profe-historial": vHistorial, "conf-tipos": vTipos, "conf-academias": vAcademias, "profe-packs": vPacks, "conf-preferencias": vPreferencias, "profe-factura": vFactura, "profe-seguimiento": vSeguimiento, "profe-actividad": vActividad, "profe-perfiles": vPerfiles, "coord-resumen": vCoordResumen, "coord-alumnado": vAlumnado, "coord-profesorado": vProfesorado, "coord-matching": vMatching, "coord-grupos": vGrupos, "coord-incidencias": vIncidencias, "coord-informes": vInformes, "coord-horarios": vHorarioCoord, "profe-horario": vMiHorario, "profe-diario": vDiario, ...MAT.vistas };
+  "profe-historial": vHistorial, "conf-tipos": vTipos, "conf-academias": vAcademias, "profe-packs": vPacks, "conf-preferencias": vPreferencias, "profe-factura": vFactura, "profe-seguimiento": vSeguimiento, "profe-actividad": vActividad, "profe-perfiles": vPerfiles, "coord-resumen": vCoordResumen, "coord-alumnado": vAlumnado, "coord-profesorado": vProfesorado, "coord-matching": vMatching, "coord-grupos": vGrupos, "coord-incidencias": vIncidencias, "coord-informes": vInformes, "coord-horarios": vHorarioCoord, "profe-horario": vMiHorario, "profe-diario": vDiario, ...MAT.vistas, ...REU.vistas };
 
 /** Agrupa los datos que llegan de golpe (por ejemplo al volver a la ventana) en un solo redibujado. */
 let renderPendiente = false;
@@ -2757,6 +2761,7 @@ function pintar(){
   v.querySelectorAll("[data-mes]").forEach(b => b.onclick = () => { mesHist = sumarMes(mesHist, Number(b.dataset.mes)); render(); });
   if (id === "profe-diario") conectarDiario(v);
   if (id.startsWith("mat-")) MAT.conectar(v);
+  if (id === "profe-reuniones") REU.conectar(v);
   // Nombres sin vincular
   const sv = id => modelo().sinVincular.find(x => x.aliasId === id);
   const primera = x => x.eventos.map(id => modelo().eventos.find(e => e.id === id)).filter(Boolean).map(e => e.date).sort()[0];
@@ -2886,7 +2891,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-08a");
+    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-09a");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2901,12 +2906,12 @@ async function arrancar(){
         invalidar(); render();
       }
     };
-    for (const c of ["config", "academias", "tarifas", "profesores", "alumnos", "alias", "grupos", "asignaciones", "packs", "ajustesPack", "registrosClase", "ausencias", "horarios", "unidades", "talleres", "ideas", "extras"]) S.rincon[c] = [];
+    for (const c of ["config", "academias", "tarifas", "profesores", "alumnos", "alias", "grupos", "asignaciones", "packs", "ajustesPack", "registrosClase", "ausencias", "horarios", "unidades", "talleres", "ideas", "extras", "reuniones"]) S.rincon[c] = [];
     Object.assign(S.rincon, materialDemo());
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-08a");
+    D = await import("./datos.js?v=2026-12-09a");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
