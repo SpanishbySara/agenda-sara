@@ -25,3 +25,9 @@ test("filtra por alumno y busca en notas y conclusión", () => {
   assert.ok(pasaFiltroReunion(r, { q: "practica" }));
   assert.ok(!pasaFiltroReunion(r, { q: "viajes" }));
 });
+
+import { textoPlano } from "../reuniones.js";
+test("textoPlano quita el formato y respeta los saltos de línea", () => {
+  assert.equal(textoPlano('<div><b>Muy</b> bien &amp; <mark class="hl-verde">contento</mark></div><div>Otra</div>'), "Muy bien & contento\nOtra\n");
+  assert.ok(pasaFiltroReunion({ alumno: "Ana", notas: "<b>subjuntivo</b>", formato: "html" }, { q: "subjuntivo" }));
+});
