@@ -709,7 +709,7 @@ table.mat-mapa .mat-ul{font-size:.84rem}
 .reu-fecha small{font-size:.72rem;opacity:.8}
 .reu-bloque{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
 .reu-bloque p{margin:0;overflow-wrap:anywhere}
-.reu-concl{background:var(--burdeos-soft);border-radius:10px;padding:10px 12px}
+.reu-concl,.reu-conclusion{background:var(--burdeos-soft);border-radius:10px;padding:10px 12px}
 .reu-ed{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
 .reu-ed:focus-within{border-color:var(--burdeos);box-shadow:0 0 0 2px var(--burdeos-soft)}
 .reu-barra{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line-soft);background:var(--burdeos-soft)}
@@ -724,3 +724,18 @@ table.mat-mapa .mat-ul{font-size:.84rem}
 .reu-rico mark,.reu-texto mark{color:inherit;border-radius:3px;padding:0 2px}
 .hl-amarillo{background:#fff0a0}.hl-verde{background:#c8efc0}.hl-rosa{background:#ffd0e2}.hl-azul{background:#cde4ff}.hl-naranja{background:#ffd9b0}
 .reu-cuerpo{line-height:1.5}
+.reu-acc{gap:8px}
+.reu-enVivo{border-left:3px solid var(--line);padding-left:10px}
+.reu-vivo{position:fixed;inset:0;z-index:200;background:var(--bg,#fbf8f4);display:flex;flex-direction:column;gap:14px;padding:18px 22px;overflow:hidden}
+body.reu-vivo-on{overflow:hidden}
+.reu-vivo-cab{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.reu-vivo-cab h2{margin:2px 0 0;font-size:1.3rem}
+.reu-vivo-cab .reu-estado{margin-left:auto;font-size:.85rem}
+.reu-estado.reu-err{color:var(--urgent,#b3261e);font-weight:600}
+.reu-vivo-cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:18px}
+.reu-vivo-guion{background:var(--burdeos-soft);border-radius:16px;padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.reu-vivo-guion .reu-cuerpo{font-size:.98rem;line-height:1.6}
+.reu-vivo-notas{display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding-right:4px}
+.reu-vivo-notas .field{display:flex;flex-direction:column;gap:6px;font-size:.85rem}
+.reu-vivo-notas .reu-texto{max-height:none}
+@media (max-width:860px){ .reu-vivo{overflow-y:auto} .reu-vivo-cols{grid-template-columns:1fr} }

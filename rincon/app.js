@@ -1,9 +1,9 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-09c";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-09c";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-09c";
-import { crearMaterial } from "./material.js?v=2026-12-09c";
-import { crearReuniones } from "./reuniones.js?v=2026-12-09c";
+export const VERSION = "2026-12-09d";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-09d";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-09d";
+import { crearMaterial } from "./material.js?v=2026-12-09d";
+import { crearReuniones } from "./reuniones.js?v=2026-12-09d";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -2714,7 +2714,7 @@ function pintarFicha(forzar = false){
 const MAT = crearMaterial({ S, esc, head, aviso, modal, guardar, confirmar, puedeEscribir, render: () => render(), hoyK, fechaCorta, sinId, ic, I,
   nuevoId: (c, p) => D.nuevoId(c, p) });
 /* ================= reuniones con alumnos ================= */
-const REU = crearReuniones({ S, esc, head, aviso, modal, guardar, confirmar, puedeEscribir, render: () => render(), hoyK, fechaCorta, sinId, ic, I,
+const REU = crearReuniones({ S, esc, head, aviso, modal, guardar, guardarSilencioso: (c, m) => D.guardar(c, m), confirmar, puedeEscribir, render: () => render(), hoyK, fechaCorta, sinId, ic, I,
   nombreCompleto, pasaFiltroPriv, nuevoId: (c, p) => D.nuevoId(c, p) });
 
 const VISTAS = { inicio: vInicio, calendario: vCalendario, "profe-resumen": vProfeResumen, "profe-alumnos": vProfeAlumnos, "profe-vincular": vVincular,
@@ -2891,7 +2891,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-09c");
+    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-09d");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -2911,7 +2911,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-09c");
+    D = await import("./datos.js?v=2026-12-09d");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";

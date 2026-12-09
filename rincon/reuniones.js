@@ -48,7 +48,7 @@ export function limpiarHtml(html){
     if (["div", "p", "li", "h1", "h2", "h3", "h4", "blockquote"].includes(tag)) return `<div>${dentro || "<br>"}</div>`;
     return dentro;
   };
-  const out = [...doc.body.childNodes].map(paso).join("");
+  const out = [...doc.body.childNodes].map(paso).join("").replace(/(<div><br><\/div>|<br>)+$/, "");
   return textoPlano(out).trim() ? out : "";
 }
 
@@ -58,12 +58,12 @@ export const ordenReuniones = (a, b) => (b.fecha || "").localeCompare(a.fecha ||
 /** ¿Pasa el filtro de alumno y la búsqueda libre? */
 export function pasaFiltroReunion(r, { alumno = "", q = "" } = {}){
   if (alumno && norm(r.alumno) !== norm(alumno)) return false;
-  if (q) { const t = norm(q); return [r.alumno, r.titulo, textoPlano(r.notas), textoPlano(r.conclusion)].some(x => norm(x).includes(t)); }
+  if (q) { const t = norm(q); return [r.alumno, r.titulo, textoPlano(r.notas), textoPlano(r.enVivo), textoPlano(r.conclusion)].some(x => norm(x).includes(t)); }
   return true;
 }
 
 export function crearReuniones(ctx){
-  const { S, esc, head, aviso, modal, guardar, confirmar, puedeEscribir, nuevoId, render, hoyK, fechaCorta, sinId, ic, I, nombreCompleto, pasaFiltroPriv } = ctx;
+  const { S, esc, head, aviso, modal, guardar, guardarSilencioso, confirmar, puedeEscribir, nuevoId, render, hoyK, fechaCorta, sinId, ic, I, nombreCompleto, pasaFiltroPriv } = ctx;
   Object.assign(I, { chat: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>' });
   const alumnos = () => (S.rincon.alumnos || []).slice().sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b), "es"));
   const ficha = id => (S.rincon.alumnos || []).find(a => a.id === id);
@@ -86,6 +86,9 @@ export function crearReuniones(ctx){
       </div>
       <div class="reu-texto" id="${id}" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="${id}_lbl" style="min-height:${alto}px">${html}</div>
     </div></div>`;
+  const PARTES = [["notas", "Preparación", "Tu guion: qué quieres decir, preguntas y cómo encaminar la reunión."],
+    ["enVivo", "Durante la reunión", "Lo que vas apuntando mientras habláis."],
+    ["conclusion", "Conclusión y próximos pasos", ""]];
   function activarEditores(m){
     m.querySelectorAll(".reu-barra").forEach(barra => {
       const caja = m.querySelector("#" + barra.dataset.para);
@@ -109,7 +112,7 @@ export function crearReuniones(ctx){
     const nombres = [...new Set(lista.map(r => r.alumno).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
     const nuevo = puedeEscribir() ? `<button class="btn primary" type="button" id="nuevaReu">+ Nueva reunión</button>` : "";
     return `${aviso()}
-    ${head("Mi espacio de profe", "Reuniones con alumnos", "Apunta cada reunión con un alumno: de qué hablasteis, lo importante y a qué conclusión llegasteis.", nuevo, "var(--burdeos)")}
+    ${head("Mi espacio de profe", "Reuniones con alumnos", "Prepara cada reunión con tu guion, apunta lo que surge mientras habláis y cierra con la conclusión y los próximos pasos.", nuevo, "var(--burdeos)")}
     ${lista.length ? `<div class="tools">
       <select id="reuAl" aria-label="Alumno"><option value="">Todos los alumnos</option>${nombres.map(n => `<option${norm(n) === norm(f.alumno) ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
       <input id="reuQ" type="search" placeholder="Buscar en las reuniones…" value="${esc(f.q)}" aria-label="Buscar">
@@ -121,29 +124,29 @@ export function crearReuniones(ctx){
   }
   function tarjeta(r){
     const futura = r.fecha && r.fecha > hoyK(), abierta = abiertas.has(r.id);
-    const notas = textoPlano(r.notas).trim(), concl = textoPlano(r.conclusion).trim();
+    const llenas = PARTES.filter(([c]) => textoPlano(r[c]).trim());
     return `<article class="reu${abierta ? " abierta" : ""}">
       <header data-reunion="${r.id}" tabindex="0" role="button" aria-expanded="${abierta}"><div class="reu-fecha"><b>${r.fecha ? fechaCorta(r.fecha) : "—"}</b><small>${r.fecha ? r.fecha.slice(0, 4) : ""}</small></div>
         <div style="min-width:0"><h3>${esc(r.titulo || "Sin título")}</h3><span class="muted">${esc(r.alumno || "—")}${futura ? ` · <span class="pill warn">Próxima</span>` : ""}</span></div>
         <span class="reu-flecha" aria-hidden="true">${abierta ? "▴" : "▾"}</span></header>
       ${abierta ? `<div class="reu-cuerpo-wrap">
-        ${notas ? `<div class="reu-bloque reu-rico"><span class="eyebrow">Notas importantes</span>${rico(r, "notas")}</div>` : ""}
-        ${concl ? `<div class="reu-bloque reu-rico reu-concl"><span class="eyebrow">Conclusión</span>${rico(r, "conclusion")}</div>` : ""}
-        ${!notas && !concl ? `<p class="muted">Sin notas ni conclusión.</p>` : ""}
-        ${puedeEscribir() ? `<div class="reu-acc"><button class="btn" type="button" data-reueditar="${r.id}">Editar</button></div>` : ""}
+        ${llenas.map(([c, t]) => `<div class="reu-bloque reu-rico reu-${c}"><span class="eyebrow">${t}</span>${rico(r, c)}</div>`).join("")}
+        ${!llenas.length ? `<p class="muted">Todavía no hay nada apuntado.</p>` : ""}
+        ${puedeEscribir() ? `<div class="reu-acc"><button class="btn" type="button" data-reueditar="${r.id}">Editar</button><button class="btn primary" type="button" data-reuvivo="${r.id}">▶ Empezar reunión</button></div>` : ""}
       </div>` : ""}
     </article>`;
   }
   function form(r, preset = {}){
-    const nueva = !r, v = r || { fecha: hoyK(), alumno: "", titulo: "", notas: "", conclusion: "", ...preset };
+    const nueva = !r, v = r || { fecha: hoyK(), alumno: "", titulo: "", notas: "", enVivo: "", conclusion: "", ...preset };
     const m = modal(`<h2>${nueva ? "Nueva reunión" : esc(r.titulo || "Reunión")}</h2>
       <form id="freu" class="fgrid" novalidate>
         <label class="field">Fecha<input id="r_fecha" type="date" value="${esc(v.fecha || "")}"></label>
         <label class="field">Alumno<input id="r_al" list="r_al_lista" maxlength="120" value="${esc(v.alumno)}" placeholder="Escribe o elige un nombre" autocomplete="off"></label>
         <datalist id="r_al_lista">${alumnos().filter(a => pasaFiltroPriv(a.academiaId)).map(a => `<option value="${esc(nombreCompleto(a))}">`).join("")}</datalist>
         <label class="field full">Título<input id="r_tit" maxlength="150" value="${esc(v.titulo)}" placeholder="Por ejemplo: Revisión del primer trimestre"></label>
-        ${editor("r_not", "Notas importantes de la reunión", r ? aEditor(r, "notas") : "", 150)}
-        ${editor("r_con", "Conclusión", r ? aEditor(r, "conclusion") : "", 80)}
+        ${editor("r_not", "Preparación (tu guion)", r ? aEditor(r, "notas") : "", 130)}
+        ${editor("r_viv", "Durante la reunión", r ? aEditor(r, "enVivo") : "", 90)}
+        ${editor("r_con", "Conclusión y próximos pasos", r ? aEditor(r, "conclusion") : "", 70)}
         <p class="err full" id="f_err" hidden></p>
         <div class="mfoot full">${nueva ? "" : `<span class="mfoot-izq"><button type="button" class="link danger-l" id="r_borrar">Eliminar</button></span>`}<button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary">Guardar</button></div>
       </form>`);
@@ -159,14 +162,63 @@ export function crearReuniones(ctx){
       if (!fecha) return fail("Pon la fecha de la reunión.");
       if (!alumno) return fail("Escribe con qué alumno fue la reunión.");
       if (!titulo) return fail("Ponle un título a la reunión.");
-      const notas = limpiarHtml(m.querySelector("#r_not").innerHTML), conclusion = limpiarHtml(m.querySelector("#r_con").innerHTML);
-      if (textoPlano(notas).length > 8000 || textoPlano(conclusion).length > 4000) return fail("El texto es demasiado largo.");
+      const notas = limpiarHtml(m.querySelector("#r_not").innerHTML), enVivo = limpiarHtml(m.querySelector("#r_viv").innerHTML), conclusion = limpiarHtml(m.querySelector("#r_con").innerHTML);
+      if ([notas, enVivo, conclusion].some(x => textoPlano(x).length > 15000)) return fail("El texto es demasiado largo.");
       const fa = fichaPorNombre(alumno, alumnos(), nombreCompleto);
       const datos = { ...(r ? sinId(r) : { creadoEn: Date.now() }), fecha, alumno: fa ? nombreCompleto(fa) : alumno, alumnoId: fa ? fa.id : null,
-        titulo, notas, conclusion, formato: "html" };
+        titulo, notas, enVivo, conclusion, formato: "html" };
       guardar([{ coleccion: "reuniones", id: r ? r.id : nuevoId("reuniones", "re"), nuevo: nueva, datos }], nueva ? "Nueva reunión" : "Editar reunión", nueva ? "Reunión guardada." : "Cambios guardados.");
     };
   }
+
+  /* ---------- Empezar reunión: guion a la izquierda, notas en vivo a la derecha ---------- */
+  function enVivo(r){
+    cerrarVivo();
+    const caja = document.createElement("div");
+    caja.className = "reu-vivo"; caja.setAttribute("role", "dialog"); caja.setAttribute("aria-modal", "true"); caja.setAttribute("aria-label", "Reunión en curso");
+    const guion = textoPlano(r.notas).trim() ? rico(r, "notas") : `<p class="muted">No preparaste guion para esta reunión.</p>`;
+    caja.innerHTML = `<header class="reu-vivo-cab">
+        <div style="min-width:0"><span class="eyebrow" style="color:var(--burdeos)">Reunión en curso · ${r.fecha ? fechaCorta(r.fecha) : ""}</span><h2>${esc(r.titulo || "Reunión")} <span class="muted">· ${esc(r.alumno || "")}</span></h2></div>
+        <span class="reu-estado muted" id="rv_estado">Todo guardado</span>
+        <button class="btn primary" type="button" id="rv_fin">Terminar y cerrar</button></header>
+      <div class="reu-vivo-cols">
+        <section class="reu-vivo-guion"><span class="eyebrow">Preparación · tu guion</span><div class="reu-rico">${guion}</div></section>
+        <section class="reu-vivo-notas">
+          ${editor("rv_viv", "Durante la reunión", aEditor(r, "enVivo"), 240)}
+          ${editor("rv_con", "Conclusión y próximos pasos", aEditor(r, "conclusion"), 90)}
+        </section>
+      </div>`;
+    document.body.appendChild(caja); document.body.classList.add("reu-vivo-on");
+    activarEditores(caja);
+    const viv = caja.querySelector("#rv_viv"), con = caja.querySelector("#rv_con"), estado = caja.querySelector("#rv_estado");
+    let ultimo = { enVivo: limpiarHtml(viv.innerHTML), conclusion: limpiarHtml(con.innerHTML) }, temporizador = null, enCurso = Promise.resolve();
+    const pon = (t, cls = "") => { estado.textContent = t; estado.className = "reu-estado " + cls; };
+    const guardarYa = () => {
+      clearTimeout(temporizador); temporizador = null;
+      const ahora = { enVivo: limpiarHtml(viv.innerHTML), conclusion: limpiarHtml(con.innerHTML) };
+      if (ahora.enVivo === ultimo.enVivo && ahora.conclusion === ultimo.conclusion) return enCurso;
+      const actual = (S.rincon.reuniones || []).find(x => x.id === r.id) || r;
+      pon("Guardando…", "muted");
+      enCurso = enCurso.then(() => guardarSilencioso([{ coleccion: "reuniones", id: r.id, datos: { ...sinId(actual), ...ahora, notas: actual.formato === "html" ? actual.notas : aEditor(actual, "notas"), formato: "html" } }], "Notas durante la reunión"))
+        .then(() => { ultimo = ahora; const d = new Date(); pon(`Guardado a las ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`, "muted"); })
+        .catch(e => { console.error(e); pon("No se pudo guardar. Revisa tu conexión: lo intentaré otra vez.", "reu-err"); temporizador = setTimeout(guardarYa, 10000); });
+      return enCurso;
+    };
+    const programar = () => { pon("Sin guardar…", "muted"); clearTimeout(temporizador); temporizador = setTimeout(guardarYa, 3000); };
+    viv.oninput = programar; con.oninput = programar;
+    const alOcultar = () => { if (document.visibilityState === "hidden") guardarYa(); };
+    document.addEventListener("visibilitychange", alOcultar);
+    const avisoSalir = e => { if (temporizador) { guardarYa(); e.preventDefault(); e.returnValue = ""; } };
+    window.addEventListener("beforeunload", avisoSalir);
+    caja.querySelector("#rv_fin").onclick = async () => {
+      await guardarYa();
+      if (estado.classList.contains("reu-err")) return;
+      document.removeEventListener("visibilitychange", alOcultar); window.removeEventListener("beforeunload", avisoSalir);
+      cerrarVivo(); abiertas.add(r.id); render();
+    };
+    setTimeout(() => viv.focus(), 0);
+  }
+  function cerrarVivo(){ document.querySelectorAll(".reu-vivo").forEach(x => x.remove()); document.body.classList.remove("reu-vivo-on"); }
   function conectar(v){
     ["#nuevaReu", "#nuevaReu2"].forEach(s => { const el = v.querySelector(s); if (el) el.onclick = () => form(null, f.alumno ? { alumno: f.alumno } : {}); });
     const al = v.querySelector("#reuAl"); if (al) al.onchange = () => { f.alumno = al.value; render(); };
@@ -175,6 +227,7 @@ export function crearReuniones(ctx){
       const alternar = () => { const id = el.dataset.reunion; if (abiertas.has(id)) abiertas.delete(id); else abiertas.add(id); render(); };
       el.onclick = alternar; el.onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); alternar(); } };
     });
+    v.querySelectorAll("[data-reuvivo]").forEach(b => b.onclick = () => { const r = (S.rincon.reuniones || []).find(x => x.id === b.dataset.reuvivo); if (r && puedeEscribir()) enVivo(r); });
     v.querySelectorAll("[data-reueditar]").forEach(b => b.onclick = () => { const r = (S.rincon.reuniones || []).find(x => x.id === b.dataset.reueditar); if (r && puedeEscribir()) form(r); });
   }
   return { item: ["profe-reuniones", "Reuniones con alumnos", "chat"], vistas: { "profe-reuniones": vReuniones }, conectar };
