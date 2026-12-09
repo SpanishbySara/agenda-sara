@@ -13,13 +13,52 @@ export function fichaPorNombre(texto, alumnos, nombreDe){
   return iguales.length === 1 ? iguales[0] : null;
 }
 
+/** Colores de resaltado disponibles (clase CSS hl-<id>). */
+export const RESALTADOS = [["amarillo", "Amarillo", "#fff0a0"], ["verde", "Verde", "#c8efc0"], ["rosa", "Rosa", "#ffd0e2"], ["azul", "Azul", "#cde4ff"], ["naranja", "Naranja", "#ffd9b0"]];
+
+/** Quita las etiquetas de un texto con formato (para buscar y medir). */
+export function textoPlano(html){
+  return String(html || "").replace(/<(br|\/div|\/p|\/li)\b[^>]*>/gi, "\n").replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+}
+
+/**
+ * Deja solo el formato permitido: negrita, cursiva, subrayado, resaltado de colores y saltos de línea.
+ * Todo lo demás (estilos pegados, enlaces, scripts…) se quita. Necesita el navegador (DOMParser).
+ */
+export function limpiarHtml(html){
+  const doc = new DOMParser().parseFromString(`<body>${html || ""}</body>`, "text/html");
+  const muestra = document.createElement("span"), rgb = c => { muestra.style.backgroundColor = ""; muestra.style.backgroundColor = c; return muestra.style.backgroundColor.replace(/\s/g, ""); };
+  const colores = new Map(RESALTADOS.map(([id, , hex]) => [rgb(hex), id]));
+  const e = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const paso = n => {
+    if (n.nodeType === 3) return e(n.nodeValue);
+    if (n.nodeType !== 1) return "";
+    const tag = n.tagName.toLowerCase();
+    if (["script", "style", "template", "iframe", "object", "head", "title", "meta", "link"].includes(tag)) return "";
+    if (tag === "br") return "<br>";
+    let dentro = [...n.childNodes].map(paso).join("");
+    const st = n.style || {}, fondo = st.backgroundColor ? colores.get(rgb(st.backgroundColor)) : null;
+    const claseHl = tag === "mark" && [...n.classList].map(c => c.replace(/^hl-/, "")).find(c => RESALTADOS.some(r => r[0] === c));
+    const hl = claseHl || fondo;
+    if (hl && dentro) dentro = `<mark class="hl-${hl}">${dentro}</mark>`;
+    if ((tag === "u" || /underline/.test(st.textDecoration || st.textDecorationLine || "")) && dentro) dentro = `<u>${dentro}</u>`;
+    if ((tag === "i" || tag === "em" || st.fontStyle === "italic") && dentro) dentro = `<i>${dentro}</i>`;
+    if ((tag === "b" || tag === "strong" || /^(bold|[6-9]00)$/.test(st.fontWeight || "")) && dentro) dentro = `<b>${dentro}</b>`;
+    if (["div", "p", "li", "h1", "h2", "h3", "h4", "blockquote"].includes(tag)) return `<div>${dentro || "<br>"}</div>`;
+    return dentro;
+  };
+  const out = [...doc.body.childNodes].map(paso).join("");
+  return textoPlano(out).trim() ? out : "";
+}
+
 /** Más recientes primero; a igualdad de fecha, la última creada arriba. */
 export const ordenReuniones = (a, b) => (b.fecha || "").localeCompare(a.fecha || "") || (b.creadoEn || 0) - (a.creadoEn || 0);
 
 /** ¿Pasa el filtro de alumno y la búsqueda libre? */
 export function pasaFiltroReunion(r, { alumno = "", q = "" } = {}){
   if (alumno && norm(r.alumno) !== norm(alumno)) return false;
-  if (q) { const t = norm(q); return [r.alumno, r.titulo, r.notas, r.conclusion].some(x => norm(x).includes(t)); }
+  if (q) { const t = norm(q); return [r.alumno, r.titulo, textoPlano(r.notas), textoPlano(r.conclusion)].some(x => norm(x).includes(t)); }
   return true;
 }
 
@@ -32,6 +71,36 @@ export function crearReuniones(ctx){
   const visible = r => { const a = r.alumnoId && ficha(r.alumnoId); return !a || pasaFiltroPriv(a.academiaId); };
   const todas = () => (S.rincon.reuniones || []).filter(visible).sort(ordenReuniones);
   const parrafos = t => String(t || "").split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => `<p>${esc(x)}</p>`).join("");
+  // Texto con formato (nuevo) o texto plano (reuniones antiguas).
+  const rico = (r, campo) => `<div class="reu-cuerpo">${r.formato === "html" ? limpiarHtml(r[campo]) : parrafos(r[campo])}</div>`;
+  const aEditor = (r, campo) => r.formato === "html" ? limpiarHtml(r[campo]) : String(r[campo] || "").split("\n").map(x => `<div>${x.trim() ? esc(x) : "<br>"}</div>`).join("");
+  const editor = (id, etiqueta, html, alto) => `<div class="field full"><span id="${id}_lbl">${etiqueta}</span>
+    <div class="reu-ed">
+      <div class="reu-barra" role="toolbar" aria-label="Formato de ${etiqueta.toLowerCase()}" data-para="${id}">
+        <button type="button" data-cmd="bold" title="Negrita (Ctrl+B)"><b>N</b></button>
+        <button type="button" data-cmd="italic" title="Cursiva (Ctrl+I)"><i>K</i></button>
+        <button type="button" data-cmd="underline" title="Subrayado (Ctrl+U)"><u>S</u></button>
+        <span class="reu-sep" aria-hidden="true"></span>
+        ${RESALTADOS.map(([c, n, hex]) => `<button type="button" class="reu-hl" data-hl="${hex}" title="Resaltar en ${n.toLowerCase()}" aria-label="Resaltar en ${n.toLowerCase()}" style="--hl:${hex}"></button>`).join("")}
+        <button type="button" data-hl="transparent" title="Quitar resaltado" aria-label="Quitar resaltado" class="reu-sinhl">✕</button>
+      </div>
+      <div class="reu-texto" id="${id}" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="${id}_lbl" style="min-height:${alto}px">${html}</div>
+    </div></div>`;
+  function activarEditores(m){
+    m.querySelectorAll(".reu-barra").forEach(barra => {
+      const caja = m.querySelector("#" + barra.dataset.para);
+      barra.querySelectorAll("button").forEach(b => {
+        b.onmousedown = e => e.preventDefault();          // no perder la selección
+        b.onclick = () => {
+          caja.focus();
+          if (b.dataset.cmd) { document.execCommand("styleWithCSS", false, false); document.execCommand(b.dataset.cmd); }
+          else { document.execCommand("styleWithCSS", false, true); document.execCommand("hiliteColor", false, b.dataset.hl); document.execCommand("styleWithCSS", false, false); }
+        };
+      });
+      // Al pegar, solo el texto (sin los estilos de Word, webs, etc.).
+      caja.onpaste = e => { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text/plain")); };
+    });
+  }
   const f = { alumno: "", q: "" };
 
   function vReuniones(){
@@ -54,8 +123,8 @@ export function crearReuniones(ctx){
     return `<article class="reu" data-reunion="${r.id}" tabindex="0">
       <header><div class="reu-fecha"><b>${r.fecha ? fechaCorta(r.fecha) : "—"}</b><small>${r.fecha ? r.fecha.slice(0, 4) : ""}</small></div>
         <div style="min-width:0"><h3>${esc(r.titulo || "Sin título")}</h3><span class="muted">${esc(r.alumno || "—")}${futura ? ` · <span class="pill warn">Próxima</span>` : ""}</span></div></header>
-      ${r.notas ? `<div class="reu-bloque"><span class="eyebrow">Notas importantes</span>${parrafos(r.notas)}</div>` : ""}
-      ${r.conclusion ? `<div class="reu-bloque reu-concl"><span class="eyebrow">Conclusión</span>${parrafos(r.conclusion)}</div>` : ""}
+      ${textoPlano(r.notas).trim() ? `<div class="reu-bloque reu-rico"><span class="eyebrow">Notas importantes</span>${rico(r, "notas")}</div>` : ""}
+      ${textoPlano(r.conclusion).trim() ? `<div class="reu-bloque reu-rico reu-concl"><span class="eyebrow">Conclusión</span>${rico(r, "conclusion")}</div>` : ""}
     </article>`;
   }
   function form(r, preset = {}){
@@ -66,11 +135,12 @@ export function crearReuniones(ctx){
         <label class="field">Alumno<input id="r_al" list="r_al_lista" maxlength="120" value="${esc(v.alumno)}" placeholder="Escribe o elige un nombre" autocomplete="off"></label>
         <datalist id="r_al_lista">${alumnos().filter(a => pasaFiltroPriv(a.academiaId)).map(a => `<option value="${esc(nombreCompleto(a))}">`).join("")}</datalist>
         <label class="field full">Título<input id="r_tit" maxlength="150" value="${esc(v.titulo)}" placeholder="Por ejemplo: Revisión del primer trimestre"></label>
-        <label class="field full">Notas importantes de la reunión<textarea id="r_not" rows="6" maxlength="6000">${esc(v.notas)}</textarea></label>
-        <label class="field full">Conclusión<textarea id="r_con" rows="3" maxlength="3000">${esc(v.conclusion)}</textarea></label>
+        ${editor("r_not", "Notas importantes de la reunión", r ? aEditor(r, "notas") : "", 150)}
+        ${editor("r_con", "Conclusión", r ? aEditor(r, "conclusion") : "", 80)}
         <p class="err full" id="f_err" hidden></p>
         <div class="mfoot full">${nueva ? "" : `<span class="mfoot-izq"><button type="button" class="link danger-l" id="r_borrar">Eliminar</button></span>`}<button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary">Guardar</button></div>
       </form>`);
+    activarEditores(m);
     const b = m.querySelector("#r_borrar");
     if (b) b.onclick = () => confirmar("Eliminar reunión", `Se borrará la reunión «${esc(r.titulo || "")}» con ${esc(r.alumno || "este alumno")}.`, "Eliminar",
       mot => guardar([{ coleccion: "reuniones", id: r.id, datos: null }], mot || "Eliminar reunión", "Reunión eliminada."), true);
@@ -82,9 +152,11 @@ export function crearReuniones(ctx){
       if (!fecha) return fail("Pon la fecha de la reunión.");
       if (!alumno) return fail("Escribe con qué alumno fue la reunión.");
       if (!titulo) return fail("Ponle un título a la reunión.");
+      const notas = limpiarHtml(m.querySelector("#r_not").innerHTML), conclusion = limpiarHtml(m.querySelector("#r_con").innerHTML);
+      if (textoPlano(notas).length > 8000 || textoPlano(conclusion).length > 4000) return fail("El texto es demasiado largo.");
       const fa = fichaPorNombre(alumno, alumnos(), nombreCompleto);
       const datos = { ...(r ? sinId(r) : { creadoEn: Date.now() }), fecha, alumno: fa ? nombreCompleto(fa) : alumno, alumnoId: fa ? fa.id : null,
-        titulo, notas: val("#r_not"), conclusion: val("#r_con") };
+        titulo, notas, conclusion, formato: "html" };
       guardar([{ coleccion: "reuniones", id: r ? r.id : nuevoId("reuniones", "re"), nuevo: nueva, datos }], nueva ? "Nueva reunión" : "Editar reunión", nueva ? "Reunión guardada." : "Cambios guardados.");
     };
   }

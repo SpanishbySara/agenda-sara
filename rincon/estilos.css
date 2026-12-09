@@ -706,3 +706,17 @@ table.mat-mapa .mat-ul{font-size:.84rem}
 .reu-bloque{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
 .reu-bloque p{margin:0;overflow-wrap:anywhere}
 .reu-concl{background:var(--burdeos-soft);border-radius:10px;padding:10px 12px}
+.reu-ed{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.reu-ed:focus-within{border-color:var(--burdeos);box-shadow:0 0 0 2px var(--burdeos-soft)}
+.reu-barra{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line-soft);background:var(--burdeos-soft)}
+.reu-barra button{min-width:30px;height:30px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;font-size:.95rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.reu-barra button:hover{background:var(--surface);border-color:var(--line)}
+.reu-barra .reu-hl{min-width:24px;width:24px;height:24px;border-radius:50%;background:var(--hl);border:1px solid rgba(0,0,0,.15)}
+.reu-barra .reu-hl:hover{background:var(--hl);transform:scale(1.12)}
+.reu-barra .reu-sinhl{font-size:.8rem;color:var(--muted)}
+.reu-sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.reu-texto{padding:10px 12px;outline:none;font-size:.92rem;line-height:1.5;overflow-wrap:anywhere;max-height:50vh;overflow-y:auto}
+.reu-rico div{min-height:1em}
+.reu-rico mark,.reu-texto mark{color:inherit;border-radius:3px;padding:0 2px}
+.hl-amarillo{background:#fff0a0}.hl-verde{background:#c8efc0}.hl-rosa{background:#ffd0e2}.hl-azul{background:#cde4ff}.hl-naranja{background:#ffd9b0}
+.reu-cuerpo{line-height:1.5}
