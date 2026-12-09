@@ -102,6 +102,7 @@ export function crearReuniones(ctx){
     });
   }
   const f = { alumno: "", q: "" };
+  const abiertas = new Set();   // reuniones desplegadas en el listado
 
   function vReuniones(){
     const lista = todas(), vis = lista.filter(r => pasaFiltroReunion(r, f));
@@ -119,12 +120,18 @@ export function crearReuniones(ctx){
       : `<div class="emptybox"><h2>Todavía no hay reuniones</h2><p>Cuando tengas una reunión con un alumno, apúntala aquí para no perder lo que hablasteis.</p>${puedeEscribir() ? `<button class="go" type="button" id="nuevaReu2">+ Apuntar la primera reunión</button>` : ""}</div>`}`;
   }
   function tarjeta(r){
-    const futura = r.fecha && r.fecha > hoyK();
-    return `<article class="reu" data-reunion="${r.id}" tabindex="0">
-      <header><div class="reu-fecha"><b>${r.fecha ? fechaCorta(r.fecha) : "—"}</b><small>${r.fecha ? r.fecha.slice(0, 4) : ""}</small></div>
-        <div style="min-width:0"><h3>${esc(r.titulo || "Sin título")}</h3><span class="muted">${esc(r.alumno || "—")}${futura ? ` · <span class="pill warn">Próxima</span>` : ""}</span></div></header>
-      ${textoPlano(r.notas).trim() ? `<div class="reu-bloque reu-rico"><span class="eyebrow">Notas importantes</span>${rico(r, "notas")}</div>` : ""}
-      ${textoPlano(r.conclusion).trim() ? `<div class="reu-bloque reu-rico reu-concl"><span class="eyebrow">Conclusión</span>${rico(r, "conclusion")}</div>` : ""}
+    const futura = r.fecha && r.fecha > hoyK(), abierta = abiertas.has(r.id);
+    const notas = textoPlano(r.notas).trim(), concl = textoPlano(r.conclusion).trim();
+    return `<article class="reu${abierta ? " abierta" : ""}">
+      <header data-reunion="${r.id}" tabindex="0" role="button" aria-expanded="${abierta}"><div class="reu-fecha"><b>${r.fecha ? fechaCorta(r.fecha) : "—"}</b><small>${r.fecha ? r.fecha.slice(0, 4) : ""}</small></div>
+        <div style="min-width:0"><h3>${esc(r.titulo || "Sin título")}</h3><span class="muted">${esc(r.alumno || "—")}${futura ? ` · <span class="pill warn">Próxima</span>` : ""}</span></div>
+        <span class="reu-flecha" aria-hidden="true">${abierta ? "▴" : "▾"}</span></header>
+      ${abierta ? `<div class="reu-cuerpo-wrap">
+        ${notas ? `<div class="reu-bloque reu-rico"><span class="eyebrow">Notas importantes</span>${rico(r, "notas")}</div>` : ""}
+        ${concl ? `<div class="reu-bloque reu-rico reu-concl"><span class="eyebrow">Conclusión</span>${rico(r, "conclusion")}</div>` : ""}
+        ${!notas && !concl ? `<p class="muted">Sin notas ni conclusión.</p>` : ""}
+        ${puedeEscribir() ? `<div class="reu-acc"><button class="btn" type="button" data-reueditar="${r.id}">Editar</button></div>` : ""}
+      </div>` : ""}
     </article>`;
   }
   function form(r, preset = {}){
@@ -165,9 +172,10 @@ export function crearReuniones(ctx){
     const al = v.querySelector("#reuAl"); if (al) al.onchange = () => { f.alumno = al.value; render(); };
     const q = v.querySelector("#reuQ"); if (q) q.oninput = () => { f.q = q.value; render(); };
     v.querySelectorAll("[data-reunion]").forEach(el => {
-      const abrir = () => { const r = (S.rincon.reuniones || []).find(x => x.id === el.dataset.reunion); if (r && puedeEscribir()) form(r); };
-      el.onclick = abrir; el.onkeydown = e => { if (e.key === "Enter" && e.target === el) abrir(); };
+      const alternar = () => { const id = el.dataset.reunion; if (abiertas.has(id)) abiertas.delete(id); else abiertas.add(id); render(); };
+      el.onclick = alternar; el.onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); alternar(); } };
     });
+    v.querySelectorAll("[data-reueditar]").forEach(b => b.onclick = () => { const r = (S.rincon.reuniones || []).find(x => x.id === b.dataset.reueditar); if (r && puedeEscribir()) form(r); });
   }
   return { item: ["profe-reuniones", "Reuniones con alumnos", "chat"], vistas: { "profe-reuniones": vReuniones }, conectar };
 }
