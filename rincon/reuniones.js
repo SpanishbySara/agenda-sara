@@ -52,6 +52,9 @@ export function limpiarHtml(html){
   return textoPlano(out).trim() ? out : "";
 }
 
+/** Una reunión está hecha si se terminó con «Terminar y cerrar» o ya tiene notas de la reunión o conclusión. */
+export const reunionHecha = r => !!(r.hecha || textoPlano(r.enVivo).trim() || textoPlano(r.conclusion).trim());
+
 /** Más recientes primero; a igualdad de fecha, la última creada arriba. */
 export const ordenReuniones = (a, b) => (b.fecha || "").localeCompare(a.fecha || "") || (b.creadoEn || 0) - (a.creadoEn || 0);
 
@@ -106,6 +109,7 @@ export function crearReuniones(ctx){
   }
   const f = { alumno: "", q: "" };
   const abiertas = new Set();   // reuniones desplegadas en el listado
+  const prepAbierta = new Set(); // reuniones hechas en las que se ha desplegado la preparación
 
   function vReuniones(){
     const lista = todas(), vis = lista.filter(r => pasaFiltroReunion(r, f));
@@ -124,15 +128,22 @@ export function crearReuniones(ctx){
   }
   function tarjeta(r){
     const futura = r.fecha && r.fecha > hoyK(), abierta = abiertas.has(r.id);
-    const llenas = PARTES.filter(([c]) => textoPlano(r[c]).trim());
+    const lleno = c => !!textoPlano(r[c]).trim(), hecha = reunionHecha(r);
+    const bloque = ([c, t]) => `<div class="reu-bloque reu-rico reu-${c}"><span class="eyebrow">${t}</span>${rico(r, c)}</div>`;
+    // Antes de la reunión se ve el guion; una vez hecha, primero lo apuntado y la preparación plegada.
+    const verPrep = !hecha || prepAbierta.has(r.id);
+    const partes = PARTES.filter(([c]) => lleno(c) && (c !== "notas" || verPrep));
+    const orden = hecha ? [...partes.filter(([c]) => c !== "notas"), ...partes.filter(([c]) => c === "notas")] : partes;
+    const plegar = hecha && lleno("notas") ? `<button class="link reu-prep-btn" type="button" data-reuprep="${r.id}">${verPrep ? "▴ Ocultar la preparación" : "▾ Ver la preparación (tu guion)"}</button>` : "";
     return `<article class="reu${abierta ? " abierta" : ""}">
       <header data-reunion="${r.id}" tabindex="0" role="button" aria-expanded="${abierta}"><div class="reu-fecha"><b>${r.fecha ? fechaCorta(r.fecha) : "—"}</b><small>${r.fecha ? r.fecha.slice(0, 4) : ""}</small></div>
-        <div style="min-width:0"><h3>${esc(r.titulo || "Sin título")}</h3><span class="muted">${esc(r.alumno || "—")}${futura ? ` · <span class="pill warn">Próxima</span>` : ""}</span></div>
+        <div style="min-width:0"><h3>${esc(r.titulo || "Sin título")}</h3><span class="muted">${esc(r.alumno || "—")}${futura ? ` · <span class="pill warn">Próxima</span>` : ""}${hecha ? ` · <span class="pill ok">Hecha</span>` : ""}</span></div>
         <span class="reu-flecha" aria-hidden="true">${abierta ? "▴" : "▾"}</span></header>
       ${abierta ? `<div class="reu-cuerpo-wrap">
-        ${llenas.map(([c, t]) => `<div class="reu-bloque reu-rico reu-${c}"><span class="eyebrow">${t}</span>${rico(r, c)}</div>`).join("")}
-        ${!llenas.length ? `<p class="muted">Todavía no hay nada apuntado.</p>` : ""}
-        ${puedeEscribir() ? `<div class="reu-acc"><button class="btn" type="button" data-reueditar="${r.id}">Editar</button><button class="btn primary" type="button" data-reuvivo="${r.id}">▶ Empezar reunión</button></div>` : ""}
+        ${orden.filter(([c]) => c !== "notas" || !hecha).map(bloque).join("")}
+        ${plegar}${hecha && verPrep && lleno("notas") ? bloque(PARTES[0]) : ""}
+        ${!PARTES.some(([c]) => lleno(c)) ? `<p class="muted">Todavía no hay nada apuntado.</p>` : ""}
+        ${puedeEscribir() ? `<div class="reu-acc"><button class="btn" type="button" data-reueditar="${r.id}">Editar</button><button class="btn primary" type="button" data-reuvivo="${r.id}">${hecha ? "▶ Retomar reunión" : "▶ Empezar reunión"}</button></div>` : ""}
       </div>` : ""}
     </article>`;
   }
@@ -212,6 +223,11 @@ export function crearReuniones(ctx){
     window.addEventListener("beforeunload", avisoSalir);
     caja.querySelector("#rv_fin").onclick = async () => {
       await guardarYa();
+      const actual = (S.rincon.reuniones || []).find(x => x.id === r.id);
+      if (actual && !actual.hecha && !estado.classList.contains("reu-err")) {
+        try { await guardarSilencioso([{ coleccion: "reuniones", id: r.id, datos: { ...sinId(actual), hecha: true } }], "Reunión terminada"); }
+        catch (e) { console.error(e); pon("No se pudo guardar. Revisa tu conexión y vuelve a pulsar.", "reu-err"); return; }
+      }
       if (estado.classList.contains("reu-err")) return;
       document.removeEventListener("visibilitychange", alOcultar); window.removeEventListener("beforeunload", avisoSalir);
       cerrarVivo(); abiertas.add(r.id); render();
@@ -227,6 +243,7 @@ export function crearReuniones(ctx){
       const alternar = () => { const id = el.dataset.reunion; if (abiertas.has(id)) abiertas.delete(id); else abiertas.add(id); render(); };
       el.onclick = alternar; el.onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); alternar(); } };
     });
+    v.querySelectorAll("[data-reuprep]").forEach(b => b.onclick = () => { const id = b.dataset.reuprep; if (prepAbierta.has(id)) prepAbierta.delete(id); else prepAbierta.add(id); render(); });
     v.querySelectorAll("[data-reuvivo]").forEach(b => b.onclick = () => { const r = (S.rincon.reuniones || []).find(x => x.id === b.dataset.reuvivo); if (r && puedeEscribir()) enVivo(r); });
     v.querySelectorAll("[data-reueditar]").forEach(b => b.onclick = () => { const r = (S.rincon.reuniones || []).find(x => x.id === b.dataset.reueditar); if (r && puedeEscribir()) form(r); });
   }
