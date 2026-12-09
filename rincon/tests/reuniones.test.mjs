@@ -35,3 +35,12 @@ test("textoPlano quita el formato y respeta los saltos de línea", () => {
 test("busca también en las notas tomadas durante la reunión", () => {
   assert.ok(pasaFiltroReunion({ alumno: "Ana", enVivo: "<div>prefiere los <b>martes</b></div>", formato: "html" }, { q: "martes" }));
 });
+
+import { reunionHecha } from "../reuniones.js";
+test("una reunión cuenta como hecha al terminarla o al tener notas en vivo o conclusión", () => {
+  assert.equal(reunionHecha({ notas: "<div>guion</div>" }), false);
+  assert.equal(reunionHecha({ notas: "guion", hecha: true }), true);
+  assert.equal(reunionHecha({ enVivo: "<div>dice que…</div>" }), true);
+  assert.equal(reunionHecha({ conclusion: "Plan" }), true);
+  assert.equal(reunionHecha({ conclusion: "<div><br></div>" }), false);
+});

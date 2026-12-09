@@ -739,3 +739,4 @@ body.reu-vivo-on{overflow:hidden}
 .reu-vivo-notas .field{display:flex;flex-direction:column;gap:6px;font-size:.85rem}
 .reu-vivo-notas .reu-texto{max-height:none}
 @media (max-width:860px){ .reu-vivo{overflow-y:auto} .reu-vivo-cols{grid-template-columns:1fr} }
+.reu-prep-btn{align-self:flex-start;color:var(--burdeos);font-size:.85rem;font-weight:600}
