@@ -696,12 +696,16 @@ tr[data-unidad]:hover td,tr[data-taller]:hover td,tr[data-extra]:hover td{backgr
 table.mat-mapa .mat-ul{font-size:.84rem}
 
 /* ---------- Reuniones con alumnos ---------- */
-.reu-lista{display:flex;flex-direction:column;gap:14px;max-width:860px}
-.reu{background:var(--surface);border:1px solid var(--line-soft);border-left:4px solid var(--burdeos);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;cursor:pointer}
+.reu-lista{display:flex;flex-direction:column;gap:8px;max-width:860px}
+.reu{background:var(--surface);border:1px solid var(--line-soft);border-left:4px solid var(--burdeos);border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;gap:12px}
 .reu:hover{border-color:var(--line);border-left-color:var(--burdeos)}
-.reu header{display:flex;gap:14px;align-items:center}
-.reu h3{margin:0 0 2px;font-size:1.02rem;overflow-wrap:anywhere}
-.reu-fecha{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:58px;padding:6px 8px;border-radius:12px;background:var(--burdeos-soft);color:var(--burdeos);line-height:1.15}
+.reu header{display:flex;gap:14px;align-items:center;cursor:pointer;border-radius:10px;outline-offset:3px}
+.reu-flecha{margin-left:auto;color:var(--muted);font-size:.9rem}
+.reu-cuerpo-wrap{display:flex;flex-direction:column;gap:12px;padding:4px 2px 4px}
+.reu-acc{display:flex;justify-content:flex-end}
+.reu.abierta{padding-bottom:14px}
+.reu h3{margin:0 0 1px;font-size:.98rem;overflow-wrap:anywhere}
+.reu-fecha{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:58px;padding:4px 8px;border-radius:12px;background:var(--burdeos-soft);color:var(--burdeos);line-height:1.15}
 .reu-fecha small{font-size:.72rem;opacity:.8}
 .reu-bloque{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
 .reu-bloque p{margin:0;overflow-wrap:anywhere}
