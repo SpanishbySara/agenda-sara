@@ -491,6 +491,17 @@ body[data-view="urgente"] .side, body[data-view="urgente"] .toolbar .nav{display
 .ur-tick{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #141414;background:#fffaf0;display:grid;place-items:center;cursor:pointer;padding:0}
 .ur-tick:hover::after,.ur-item.gone .ur-tick::after{content:"";width:6px;height:11px;border:solid #141414;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
 
+/* ---------- recuadro «Clases pendientes de añadir» (vista Semana) ---------- */
+.pc-add{display:flex;gap:6px}
+.pc-add input{flex:1 1 auto;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px}
+.pc-add .btn{border-radius:999px}
+.pc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.pc-item{display:flex;align-items:center;gap:10px;background:#dcd3f5;color:#141414;border-radius:14px;padding:9px 12px;font-weight:500;font-size:.92rem;overflow-wrap:anywhere;transition:opacity .3s, transform .3s}
+.pc-item:nth-child(3n+2){background:#cfe6d6}
+.pc-item:nth-child(3n){background:#f9dcb8}
+.pc-item.gone{opacity:0;transform:translateX(24px)}
+.pc-hint{font-size:.76rem}
+
 /* ---------- páginas Horas lectivas y Alumnos ---------- */
 body[data-view="horas"] .layout, body[data-view="alumnos"] .layout{grid-template-columns:minmax(0,1fr)}
 body[data-view="horas"] #main, body[data-view="alumnos"] #main{background:transparent;border:0}
@@ -608,6 +619,7 @@ body[data-view="tareas"] #main{background:transparent;border:0}
   <div class="layout">
     <main class="panel" id="main"></main>
     <aside class="side">
+      <section class="panel" id="pendClasses" hidden></section>
       <section class="panel" id="dayTodos"></section>
       <section class="panel" id="weekSummary"></section>
       <section class="panel" id="monthSummary" hidden></section>
@@ -675,7 +687,7 @@ const DN = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"
 const DN3 = ["lun","mar","mié","jue","vie","sáb","dom"];
 const MN = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const LSKEY = "agenda-ele-v1";
-const APP_VERSION = "7-dic-g"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
+const APP_VERSION = "10-dic-a"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
 
 /* ---------- utils ---------- */
 const $ = s => document.querySelector(s);
@@ -861,6 +873,35 @@ function renderUrgent(){
     setTimeout(() => Store.del(b.dataset.ur), 350);
   });
 }
+/* ---------- recuadro «Clases pendientes de añadir»: lista general; al tocar el círculo, el alumno se borra ---------- */
+function renderPendClasses(){
+  const el = $("#pendClasses");
+  if (state.view !== "semana") { el.hidden = true; return; }
+  el.hidden = false;
+  const list = [...Store.items.values()].filter(i => i.kind === "pendclass").sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const prevText = el.querySelector("#pcText")?.value || "";
+  const hadFocus = document.activeElement && document.activeElement.id === "pcText";
+  el.innerHTML = `
+    <div class="sh"><div><div class="eyebrow">Por añadir a la agenda</div><h2>Clases pendientes</h2></div>${list.length ? `<span class="eyebrow">${list.length} ${list.length === 1 ? "alumno" : "alumnos"}</span>` : ""}</div>
+    <form class="pc-add" id="pcForm" autocomplete="off">
+      <input id="pcText" placeholder="Nombre del alumno…" aria-label="Alumno pendiente de añadir" maxlength="120">
+      <button class="btn primary sm" type="submit">Añadir</button>
+    </form>
+    ${list.length ? `<ul class="pc-list">${list.map(u => `<li class="pc-item"><button type="button" class="ur-tick" data-pc="${esc(u.id)}" aria-label="Ya añadida: ${esc(u.text)}"></button><span>${esc(u.text)}</span></li>`).join("")}</ul>
+    <p class="empty pc-hint">Cuando metas su clase, toca el círculo y desaparece.</p>`
+      : `<p class="empty">No te falta ninguna clase por meter.</p>`}`;
+  const inp = el.querySelector("#pcText"); inp.value = prevText; if (hadFocus) inp.focus();
+  el.querySelector("#pcForm").onsubmit = e => {
+    e.preventDefault(); const text = inp.value.trim(); if (!text) { inp.focus(); return; }
+    inp.value = "";
+    Store.put({ id: uid("p"), kind: "pendclass", text, createdAt: Date.now() });
+    el.querySelector("#pcText")?.focus();
+  };
+  el.querySelectorAll("[data-pc]").forEach(b => b.onclick = () => {
+    b.closest(".pc-item").classList.add("gone");
+    setTimeout(() => Store.del(b.dataset.pc), 350);
+  });
+}
 /* ---------- sección «Tareas»: hoy, semana o mes ---------- */
 function renderTasks(){
   const c = state.cursor; let from, to, label;
@@ -1011,7 +1052,7 @@ function render(){
   else if (state.view === "horas" || state.view === "alumnos") renderStatsHead();
   else if (state.view === "semana" && isMobile()) renderWeekList(weekDays());
   else renderGrid(state.view === "dia" ? [state.cursor] : weekDays());
-  renderDayTodos(); renderWeek(); renderStatus(); renderLegend();
+  renderPendClasses(); renderDayTodos(); renderWeek(); renderStatus(); renderLegend();
   const v = state.view, hasSt = getTypes().some(isStudentType);
   $("#weekSummary").hidden = !(v === "semana" || v === "horas");
   $("#monthSummary").hidden = !(v === "mes" || v === "horas");
