@@ -7,7 +7,7 @@
 // Los textos largos (cultura, actividades, ideas, objetivo y notas de talleres, descripción
 // de los recursos y el banco de ideas) admiten formato; esos registros llevan formato: "html".
 
-import { textoPlano, limpiarHtml, textoAHtml, editorRico, barraFormato, cajaRica, prepararCaja, activarEditores } from "./editor.js?v=2026-12-10b";
+import { textoPlano, limpiarHtml, textoAHtml, editorRico, barraFormato, cajaRica, prepararCaja, activarEditores } from "./editor.js?v=2026-12-10e";
 
 /** Estructura del curso. Para añadir módulos o niveles basta con cambiar esta lista. */
 export const CURSOS = [
@@ -16,7 +16,7 @@ export const CURSOS = [
 ];
 const ESTADOS = { idea: ["Idea", "mute"], proceso: ["En proceso", "warn"], terminada: ["Terminada", "ok"] };
 const TIPOS_IDEA = { unidad: "Para una unidad", taller: "Para un taller", extra: "Para contenido extra", libre: "Sin decidir" };
-const TIPOS_RECURSO = { ficha: "Ficha", juego: "Juego", presentacion: "Presentación", lectura: "Lectura", video: "Vídeo / canción", actividad: "Actividad de clase", otro: "Otro" };
+const TIPOS_RECURSO = { ficha: "Ficha", juego: "Juego", presentacion: "Presentación", lectura: "Lectura", video: "Vídeo / canción", actividad: "Actividad de clase", refuerzo: "Refuerzo", otro: "Otro" };
 
 /** Domingo de Pascua (algoritmo de Butcher). */
 function pascua(y){
