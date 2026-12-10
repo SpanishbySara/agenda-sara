@@ -740,3 +740,15 @@ body.reu-vivo-on{overflow:hidden}
 .reu-vivo-notas .reu-texto{max-height:none}
 @media (max-width:860px){ .reu-vivo{overflow-y:auto} .reu-vivo-cols{grid-template-columns:1fr} }
 .reu-prep-btn{align-self:flex-start;color:var(--burdeos);font-size:.85rem;font-weight:600}
+
+/* Texto con formato en Creación de material (misma barra que en Reuniones, en terracota) */
+.reu-texto[data-placeholder]:empty::before{content:attr(data-placeholder);color:var(--muted);pointer-events:none}
+.modal:has(.btn.terra) .reu-barra,.mat-rapida .reu-barra{background:var(--terracota-soft)}
+.modal:has(.btn.terra) .reu-ed:focus-within,.mat-rapida .reu-ed:focus-within{border-color:var(--terracota);box-shadow:0 0 0 2px var(--terracota-soft)}
+.mat-rapida .reu-ed{border-color:color-mix(in srgb,var(--terracota) 25%,var(--line))}
+.mat-acts-ed:has(.mat-acts:empty){display:none}
+.mat-acts-ed .mat-acts{padding:8px}
+.mat-act .reu-texto{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--surface)}
+.mat-act .reu-texto:focus{border-color:var(--terracota)}
+.mat-idea .reu-cuerpo{overflow-wrap:anywhere}
+.mat-idea .reu-cuerpo mark{color:inherit;border-radius:3px;padding:0 2px}

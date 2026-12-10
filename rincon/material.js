@@ -4,6 +4,10 @@
 // unidades didácticas, talleres, mapa del curso, banco de ideas y contenido extra.
 // Guarda en Mi rincón de profe (rincon/principal/unidades, talleres, ideas, extras),
 // igual que las fichas de alumnos. No toca la agenda.
+// Los textos largos (cultura, actividades, ideas, objetivo y notas de talleres, descripción
+// de los recursos y el banco de ideas) admiten formato; esos registros llevan formato: "html".
+
+import { textoPlano, limpiarHtml, textoAHtml, editorRico, barraFormato, cajaRica, prepararCaja, activarEditores } from "./editor.js?v=2026-12-10a";
 
 /** Estructura del curso. Para añadir módulos o niveles basta con cambiar esta lista. */
 export const CURSOS = [
@@ -57,6 +61,11 @@ export const lineas = t => String(t || "").split(/\n|;/).map(s => s.replace(/^\s
 export const actividadesDe = u => Array.isArray(u.actividades) ? u.actividades.map(a => String(a || "").trim()).filter(Boolean) : lineas(u.actividades);
 const clavePunto = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[.,:()¿?¡!]/g, " ").replace(/\s+/g, " ").trim();
 
+/** ¿Los textos largos de este registro están guardados con formato? */
+export const conFormato = x => !!x && x.formato === "html";
+/** Un campo de texto largo sin formato (para buscar, recortar y medir). */
+export const planoDe = (x, campo) => conFormato(x) ? textoPlano(x[campo]).trim() : String(x[campo] || "");
+
 export function moduloDe(u){
   const c = CURSOS.find(x => x.id === u.curso);
   const m = c && c.modulos.find(m => u.numero >= m.desde && u.numero <= m.hasta);
@@ -104,6 +113,10 @@ export function crearMaterial(ctx){
   const etiquetas = (t, rep, u) => { const l = lineas(t); if (!l.length) return `<span class="mat-falta">Sin rellenar</span>`;
     return `<div class="mat-tags">${l.map(x => { const otras = rep ? (rep.get(clavePunto(x)) || []).filter(o => o.id !== u.id) : [];
       return `<span class="mat-tag${otras.length ? " rep" : ""}"${otras.length ? ` title="También en ${esc(otras.map(nomU).join(", "))}"` : ""}>${esc(x)}${otras.length ? ` <i>· ${esc(otras.map(nomU).join(", "))}</i>` : ""}</span>`; }).join("")}</div>`; };
+  // Texto con formato: lo que va en el editor y lo que se lee al guardar.
+  const enEditor = (x, campo) => conFormato(x) ? limpiarHtml(x[campo]) : textoAHtml(x[campo]);
+  const leerRico = (m, sel) => limpiarHtml(m.querySelector(sel).innerHTML);
+  const rico = (x, campo) => conFormato(x) ? limpiarHtml(x[campo]) : esc(x[campo] || "").replace(/\n/g, "<br>");
   const nuevoBtn = (id, txt) => puedeEscribir() ? `<button class="btn primary terra" type="button" id="${id}">${txt}</button>` : "";
 
   /* ---------- Unidades didácticas ---------- */
@@ -112,7 +125,7 @@ export function crearMaterial(ctx){
     const todas = unidades();
     const pasa = u => (fU.ver === "todas" || (fU.ver === "plus" ? u.curso === "principiante-plus" : u.curso === "principiante" && String(moduloDe(u)) === fU.ver))
       && (!fU.estado || u.estado === fU.estado)
-      && (!fU.q || [u.titulo, u.objetivos, u.funciones, u.gramatica, u.vocabulario, u.cultura, actividadesDe(u).join(" "), u.ideas].join(" ").toLowerCase().includes(fU.q.toLowerCase()));
+      && (!fU.q || [u.titulo, u.objetivos, u.funciones, u.gramatica, u.vocabulario, planoDe(u, "cultura"), actividadesDe(u).map(a => conFormato(u) ? textoPlano(a) : a).join(" "), planoDe(u, "ideas")].join(" ").toLowerCase().includes(fU.q.toLowerCase()));
     const vis = todas.filter(pasa);
     const segs = [["todas", "Todas"], ["1", "Módulo 1"], ["2", "Módulo 2"], ["plus", "Principiante Plus"]];
     return `${aviso()}
@@ -137,7 +150,7 @@ export function crearMaterial(ctx){
     </article>`;
   }
   function formUnidad(u, preset = {}, idea = null){
-    const nueva = !u, v = u || { curso: "principiante", numero: "", titulo: "", estado: "idea", objetivos: "", funciones: "", gramatica: "", vocabulario: "", cultura: "", actividades: [], ideas: "", canva: "", ...preset };
+    const nueva = !u, v = u || { curso: "principiante", numero: "", titulo: "", estado: "idea", objetivos: "", funciones: "", gramatica: "", vocabulario: "", cultura: "", actividades: [], ideas: "", canva: "", formato: "html", ...preset };
     const ta = (id, label, val, ayuda, rows = 3) => `<label class="field full"><span>${label}${ayuda ? ` <span class="ayuda-m">${ayuda}</span>` : ""}</span><textarea id="${id}" rows="${rows}" maxlength="4000">${esc(val || "")}</textarea></label>`;
     const m = modal(`<h2>${nueva ? "Nueva unidad didáctica" : esc(nomU(u) + " · " + (u.titulo || "Sin tema"))}</h2>
       <form id="fu" class="fgrid" novalidate>
@@ -149,9 +162,9 @@ export function crearMaterial(ctx){
         ${ta("u_fun", "Funciones comunicativas", v.funciones, "uno por línea", 2)}
         ${ta("u_gra", "Gramática", v.gramatica, "un punto por línea")}
         ${ta("u_voc", "Vocabulario", v.vocabulario, "un campo por línea")}
-        ${ta("u_cul", "Cultura", v.cultura, "", 2)}
-        <div class="field full"><span>Actividades</span><div class="mat-acts" id="u_acts"></div><button type="button" class="btn sm mat-add" id="u_addact">+ Añadir actividad</button></div>
-        ${ta("u_ide", "Ideas sueltas", v.ideas, "", 2)}
+        ${editorRico("u_cul", "Cultura", enEditor(v, "cultura"), 56)}
+        <div class="field full"><span>Actividades</span><div class="reu-ed mat-acts-ed">${barraFormato(null, "Actividades")}<div class="mat-acts" id="u_acts"></div></div><button type="button" class="btn sm mat-add" id="u_addact">+ Añadir actividad</button></div>
+        ${editorRico("u_ide", "Ideas sueltas", enEditor(v, "ideas"), 56)}
         <label class="field full">Enlace de Canva<input id="u_canva" type="url" maxlength="500" value="${esc(v.canva || "")}" placeholder="https://www.canva.com/design/…"></label>
         <p class="err full" id="f_err" hidden></p>
         <div class="mfoot full">${nueva ? "" : `<span class="mfoot-izq"><button type="button" class="link danger-l" id="u_borrar">Eliminar</button></span>`}<button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary terra">Guardar</button></div>
@@ -162,14 +175,15 @@ export function crearMaterial(ctx){
     cSel.onchange = nIn.oninput = pintaMod; pintaMod();
     if (nueva && !v.numero) { const usados = new Set(unidades().filter(x => x.curso === cSel.value).map(x => x.numero)); let n = 1; while (usados.has(n)) n++; nIn.value = n; pintaMod(); }
     const acts = m.querySelector("#u_acts");
-    const numerar = () => acts.querySelectorAll(".mat-act").forEach((el, i) => { el.querySelector("b").textContent = i + 1; el.querySelector("textarea").setAttribute("aria-label", "Actividad " + (i + 1)); });
+    const numerar = () => acts.querySelectorAll(".mat-act").forEach((el, i) => { el.querySelector("b").textContent = i + 1; el.querySelector(".reu-texto").setAttribute("aria-label", "Actividad " + (i + 1)); });
     const addAct = (texto = "", foco = false) => {
       const el = document.createElement("div"); el.className = "mat-act";
-      el.innerHTML = `<b></b><textarea rows="2" maxlength="1500" placeholder="Describe la actividad…">${esc(texto)}</textarea><button type="button" class="iconbtn" aria-label="Quitar actividad" title="Quitar">✕</button>`;
+      el.innerHTML = `<b></b>${cajaRica("", texto, 44, ' data-placeholder="Describe la actividad…"')}<button type="button" class="iconbtn" aria-label="Quitar actividad" title="Quitar">✕</button>`;
       el.querySelector("button").onclick = () => { el.remove(); numerar(); };
-      acts.appendChild(el); numerar(); if (foco) el.querySelector("textarea").focus();
+      acts.appendChild(el); numerar(); prepararCaja(el.querySelector(".reu-texto")); if (foco) el.querySelector(".reu-texto").focus();
     };
-    actividadesDe(v).forEach(t => addAct(t));
+    actividadesDe(v).forEach(t => addAct(conFormato(v) ? limpiarHtml(t) : textoAHtml(t)));
+    activarEditores(m);
     m.querySelector("#u_addact").onclick = () => addAct("", true);
     const b = m.querySelector("#u_borrar");
     if (b) b.onclick = () => confirmar("Eliminar unidad", `Se borrará la ficha de ${esc(nomU(u))}. Tu diseño de Canva no se toca.`, "Eliminar", mot => guardar([{ coleccion: "unidades", id: u.id, datos: null }], mot || "Eliminar unidad", "Unidad eliminada."), true);
@@ -184,8 +198,8 @@ export function crearMaterial(ctx){
       if (dup) return fail(`Ya hay una unidad ${numero} en ${curso(cSel.value).nombre}: «${dup.titulo}».`);
       if (canvaTxt && !enlace(canvaTxt)) return fail("El enlace de Canva no parece una dirección web.");
       const datos = { ...(u ? sinId(u) : { creadoEn: Date.now() }), curso: cSel.value, numero, titulo, estado: val("#u_est"),
-        objetivos: val("#u_obj"), funciones: val("#u_fun"), gramatica: val("#u_gra"), vocabulario: val("#u_voc"), cultura: val("#u_cul"),
-        actividades: [...acts.querySelectorAll("textarea")].map(t => t.value.trim()).filter(Boolean), ideas: val("#u_ide"), canva: canvaTxt ? enlace(canvaTxt) : "" };
+        objetivos: val("#u_obj"), funciones: val("#u_fun"), gramatica: val("#u_gra"), vocabulario: val("#u_voc"), cultura: leerRico(m, "#u_cul"),
+        actividades: [...acts.querySelectorAll(".reu-texto")].map(c => limpiarHtml(c.innerHTML)).filter(Boolean), ideas: leerRico(m, "#u_ide"), canva: canvaTxt ? enlace(canvaTxt) : "", formato: "html" };
       const id = u ? u.id : nuevoId("unidades", "un");
       guardar([{ coleccion: "unidades", id, nuevo: nueva, datos }, ...marcarIdea(idea, "unidades", id)], nueva ? "Nueva unidad didáctica" : "Editar unidad didáctica", nueva ? "Unidad guardada." : "Cambios guardados.");
     };
@@ -205,7 +219,7 @@ export function crearMaterial(ctx){
       <tbody>${vis.map(t => `<tr data-taller="${t.id}" tabindex="0"${t.fecha && t.fecha < hoy ? ' class="mat-pasado"' : ""}>
         <td>${t.fecha ? `<b>${fechaCorta(t.fecha)}</b><small>${t.fecha.slice(0, 4)}${t.fecha < hoy ? " · pasado" : ""}</small>` : `<span class="muted">Sin fecha</span>`}</td>
         <td><b>${esc(t.titulo)}</b>${t.tema ? `<small>${esc(t.tema)}</small>` : ""}</td>
-        <td>${esc(recorta(t.objetivo, 90)) || `<span class="muted">—</span>`}</td>
+        <td>${esc(recorta(planoDe(t, "objetivo"), 90)) || `<span class="muted">—</span>`}</td>
         <td>${esc(t.duracion || "—")}</td>
         <td>${lineas(t.materiales).length ? esc(recorta(lineas(t.materiales).join(", "), 60)) : `<span class="muted">—</span>`}</td>
         <td>${pillEstado(t.estado, false)}</td>
@@ -213,7 +227,7 @@ export function crearMaterial(ctx){
       : `<p class="empty">${todos.length ? "Ningún taller con este filtro." : "Todavía no hay talleres."}</p>`}`;
   }
   function formTaller(t, preset = {}, idea = null){
-    const nuevo = !t, v = t || { titulo: "", tema: "", objetivo: "", duracion: "", materiales: "", canva: "", fecha: "", estado: "idea", notas: "", ...preset };
+    const nuevo = !t, v = t || { titulo: "", tema: "", objetivo: "", duracion: "", materiales: "", canva: "", fecha: "", estado: "idea", notas: "", formato: "html", ...preset };
     const m = modal(`<h2>${nuevo ? "Nuevo taller" : esc(t.titulo)}</h2>
       <form id="ft" class="fgrid" novalidate>
         <label class="field full">Título del taller<input id="t_tit" maxlength="120" value="${esc(v.titulo)}" placeholder="Por ejemplo: Tapas y bares"></label>
@@ -221,13 +235,14 @@ export function crearMaterial(ctx){
         <label class="field">Fecha (si ya la sabes)<input id="t_fecha" type="date" value="${esc(v.fecha || "")}"></label>
         <label class="field">Duración<input id="t_dur" maxlength="40" value="${esc(v.duracion)}" placeholder="60 min"></label>
         <label class="field">Estado<select id="t_est">${Object.entries(ESTADOS).map(([k, [l]]) => `<option value="${k}"${k === v.estado ? " selected" : ""}>${k === "terminada" ? "Terminado" : l}</option>`).join("")}</select></label>
-        <label class="field full">Objetivo<textarea id="t_obj" rows="2" maxlength="1500">${esc(v.objetivo)}</textarea></label>
+        ${editorRico("t_obj", "Objetivo", enEditor(v, "objetivo"), 56)}
         <label class="field full"><span>Materiales <span class="ayuda-m">uno por línea</span></span><textarea id="t_mat" rows="3" maxlength="2000">${esc(v.materiales)}</textarea></label>
-        <label class="field full">Notas<textarea id="t_not" rows="2" maxlength="2000">${esc(v.notas || "")}</textarea></label>
+        ${editorRico("t_not", "Notas", enEditor(v, "notas"), 56)}
         <label class="field full">Enlace de Canva<input id="t_canva" type="url" maxlength="500" value="${esc(v.canva || "")}" placeholder="https://www.canva.com/design/…"></label>
         <p class="err full" id="f_err" hidden></p>
         <div class="mfoot full">${nuevo ? "" : `<span class="mfoot-izq"><button type="button" class="link danger-l" id="t_borrar">Eliminar</button></span>`}<button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary terra">Guardar</button></div>
       </form>`);
+    activarEditores(m);
     const b = m.querySelector("#t_borrar");
     if (b) b.onclick = () => confirmar("Eliminar taller", `Se borrará «${esc(t.titulo)}».`, "Eliminar", mot => guardar([{ coleccion: "talleres", id: t.id, datos: null }], mot || "Eliminar taller", "Taller eliminado."), true);
     m.querySelector("#ft").onsubmit = e => {
@@ -237,7 +252,7 @@ export function crearMaterial(ctx){
       if (!titulo) return fail("Ponle un título al taller.");
       if (canvaTxt && !enlace(canvaTxt)) return fail("El enlace de Canva no parece una dirección web.");
       const datos = { ...(t ? sinId(t) : { creadoEn: Date.now() }), titulo, tema: val("#t_tema"), fecha: val("#t_fecha") || null, duracion: val("#t_dur"), estado: val("#t_est"),
-        objetivo: val("#t_obj"), materiales: val("#t_mat"), notas: val("#t_not"), canva: canvaTxt ? enlace(canvaTxt) : "" };
+        objetivo: leerRico(m, "#t_obj"), materiales: val("#t_mat"), notas: leerRico(m, "#t_not"), canva: canvaTxt ? enlace(canvaTxt) : "", formato: "html" };
       const id = t ? t.id : nuevoId("talleres", "ta");
       guardar([{ coleccion: "talleres", id, nuevo, datos }, ...marcarIdea(idea, "talleres", id)], nuevo ? "Nuevo taller" : "Editar taller", nuevo ? "Taller guardado." : "Cambios guardados.");
     };
@@ -291,13 +306,13 @@ export function crearMaterial(ctx){
     return `${aviso()}
     ${headMat("Banco de ideas", "Apunta aquí cualquier idea en cuanto se te ocurra. Más tarde la conviertes en una unidad, un taller o un recurso extra con un clic.")}
     ${puedeEscribir() ? `<form class="mat-rapida" id="ideaForm">
-      <textarea id="idea_txt" rows="2" maxlength="2000" placeholder="Una idea rápida… (por ejemplo: juego de las 12 uvas para practicar los números)">${esc(borrador)}</textarea>
+      <div class="reu-ed">${barraFormato("idea_txt", "Idea")}${cajaRica("idea_txt", borrador, 56, ' aria-label="Idea" data-placeholder="Una idea rápida… (por ejemplo: juego de las 12 uvas para practicar los números)"')}</div>
       <div class="mat-rapida-pie"><select id="idea_tipo" aria-label="Para qué es">${Object.entries(TIPOS_IDEA).map(([k, l]) => `<option value="${k}"${borradorTipo === k ? " selected" : ""}>${l}</option>`).join("")}</select>
       <span class="muted ayuda-m">Ctrl + Intro también guarda</span><button class="btn primary terra" type="submit">Guardar idea</button></div>
       <p class="err" id="f_err" hidden></p></form>` : ""}
     <div class="tools"><div class="seg" role="group" aria-label="Qué ideas ver">${[["pendientes", `Por usar (${pend.length})`], ["usadas", "Ya usadas"], ["todas", `Todas (${todas.length})`]].map(([v, l]) => `<button type="button" data-ifil="${v}" aria-pressed="${fI.ver === v}">${l}</button>`).join("")}</div></div>
     ${vis.length ? `<div class="mat-ideas">${vis.map(i => `<article class="mat-idea${i.usada ? " usada" : ""}">
-        <p>${esc(i.texto).replace(/\n/g, "<br>")}</p>
+        <div class="reu-cuerpo">${rico(i, "texto")}</div>
         <div class="mat-idea-pie"><span class="pill mini mute">${esc(TIPOS_IDEA[i.tipo] || TIPOS_IDEA.libre)}</span>${i.creadoEn ? `<small class="muted">${fechaCorta(iso(new Date(i.creadoEn)))}</small>` : ""}${destino(i)}</div>
         ${puedeEscribir() ? `<div class="mat-idea-acc">${i.usada ? "" : convertir(i)}<span style="margin-left:auto"></span><button class="link" type="button" data-ieditar="${i.id}">Editar</button></div>` : ""}
       </article>`).join("")}</div>`
@@ -306,25 +321,27 @@ export function crearMaterial(ctx){
   function formIdea(i){
     const m = modal(`<h2>Idea</h2>
       <form id="fid" class="fgrid" novalidate>
-        <label class="field full">Idea<textarea id="id_txt" rows="4" maxlength="2000">${esc(i.texto)}</textarea></label>
+        ${editorRico("id_txt", "Idea", enEditor(i, "texto"), 90)}
         <label class="field">Para<select id="id_tipo">${Object.entries(TIPOS_IDEA).map(([k, l]) => `<option value="${k}"${i.tipo === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="field check-m"><span>Estado</span><span><input type="checkbox" id="id_usada"${i.usada ? " checked" : ""}> Ya la he usado</span></label>
         <p class="err full" id="f_err" hidden></p>
         <div class="mfoot full"><span class="mfoot-izq"><button type="button" class="link danger-l" id="id_borrar">Eliminar</button></span><button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary terra">Guardar</button></div>
       </form>`);
+    activarEditores(m);
     m.querySelector("#id_borrar").onclick = () => guardar([{ coleccion: "ideas", id: i.id, datos: null }], "Eliminar idea", "Idea eliminada.");
     m.querySelector("#fid").onsubmit = e => {
       e.preventDefault();
-      const texto = m.querySelector("#id_txt").value.trim();
+      const texto = leerRico(m, "#id_txt");
       if (!texto) { const err = m.querySelector("#f_err"); err.textContent = "La idea está vacía."; err.hidden = false; return; }
       const usada = m.querySelector("#id_usada").checked;
-      guardar([{ coleccion: "ideas", id: i.id, datos: { ...sinId(i), texto, tipo: m.querySelector("#id_tipo").value, usada, usadaEn: usada ? i.usadaEn || null : null } }], "Editar idea", "Idea guardada.");
+      guardar([{ coleccion: "ideas", id: i.id, datos: { ...sinId(i), texto, formato: "html", tipo: m.querySelector("#id_tipo").value, usada, usadaEn: usada ? i.usadaEn || null : null } }], "Editar idea", "Idea guardada.");
     };
   }
   function convertirIdea(tipo, i){
-    if (tipo === "unidad") formUnidad(null, { ideas: i.texto }, i);
-    else if (tipo === "taller") formTaller(null, { notas: i.texto }, i);
-    else formExtra(null, { descripcion: i.texto }, i);
+    const texto = enEditor(i, "texto");
+    if (tipo === "unidad") formUnidad(null, { ideas: texto }, i);
+    else if (tipo === "taller") formTaller(null, { notas: texto }, i);
+    else formExtra(null, { descripcion: texto }, i);
   }
 
   /* ---------- Contenido extra ---------- */
@@ -350,13 +367,13 @@ export function crearMaterial(ctx){
     </section>
     <section class="section"><header><h2>${fE.ocasion ? esc(ocasion(fE.ocasion)?.nombre || "") : "Todos los recursos"}</h2>${fE.ocasion && puedeEscribir() ? `<button class="link" type="button" id="nuevoEOc">+ Recurso para esta fecha</button>` : ""}</header>
     ${grupos.size ? [...grupos.entries()].map(([k, xs]) => `<div class="mat-grupo"><h3>${esc(nombreOcasion(xs[0]))}${xs[0].ocasion === "otra" && xs[0].fechaOcasion ? ` <span class="muted">· ${fechaCorta(xs[0].fechaOcasion)}</span>` : ""}</h3>
-        <div class="twrap"><table class="compacta"><tbody>${xs.map(x => `<tr data-extra="${x.id}" tabindex="0"><td><b>${esc(x.titulo)}</b>${x.descripcion ? `<small>${esc(recorta(x.descripcion, 110))}</small>` : ""}</td>
+        <div class="twrap"><table class="compacta"><tbody>${xs.map(x => `<tr data-extra="${x.id}" tabindex="0"><td><b>${esc(x.titulo)}</b>${planoDe(x, "descripcion") ? `<small>${esc(recorta(planoDe(x, "descripcion"), 110))}</small>` : ""}</td>
           <td>${esc(TIPOS_RECURSO[x.tipo] || "—")}</td><td>${esc(x.para || "")}</td><td>${pillEstado(x.estado, false)}</td><td class="acciones">${canvaBtn(x.canva)}</td></tr>`).join("")}</tbody></table></div></div>`).join("")
       : `<p class="empty">${todos.length ? "Todavía no hay recursos para esta fecha." : "Todavía no hay recursos. Toca una fecha de arriba para empezar con ella."}</p>`}
     </section>`;
   }
   function formExtra(x, preset = {}, idea = null){
-    const nuevo = !x, v = x || { ocasion: preset.ocasion || proximasOcasiones(new Date(), 1)[0].id, nombreOcasion: "", fechaOcasion: "", titulo: "", tipo: "ficha", para: "", descripcion: "", canva: "", estado: "idea", ...preset };
+    const nuevo = !x, v = x || { ocasion: preset.ocasion || proximasOcasiones(new Date(), 1)[0].id, nombreOcasion: "", fechaOcasion: "", titulo: "", tipo: "ficha", para: "", descripcion: "", canva: "", estado: "idea", formato: "html", ...preset };
     const m = modal(`<h2>${nuevo ? "Nuevo recurso" : esc(x.titulo)}</h2>
       <form id="fe" class="fgrid" novalidate>
         <label class="field">Fecha especial<select id="e_oc">${OCASIONES.map(o => `<option value="${o.id}"${o.id === v.ocasion ? " selected" : ""}>${esc(o.nombre)}</option>`).join("")}<option value="otra"${v.ocasion === "otra" ? " selected" : ""}>Otra fecha…</option></select></label>
@@ -366,13 +383,13 @@ export function crearMaterial(ctx){
         <label class="field full">Título<input id="e_tit" maxlength="120" value="${esc(v.titulo)}" placeholder="Por ejemplo: Villancicos para A1"></label>
         <label class="field"><span>Para quién <span class="ayuda-m">opcional</span></span><input id="e_para" maxlength="80" value="${esc(v.para || "")}" placeholder="Módulo 1, todos…"></label>
         <label class="field">Estado<select id="e_est">${Object.entries(ESTADOS).map(([k, [l]]) => `<option value="${k}"${k === v.estado ? " selected" : ""}>${k === "terminada" ? "Terminado" : l}</option>`).join("")}</select></label>
-        <label class="field full">Descripción e ideas<textarea id="e_desc" rows="4" maxlength="3000">${esc(v.descripcion || "")}</textarea></label>
+        ${editorRico("e_desc", "Descripción e ideas", enEditor(v, "descripcion"), 90)}
         <label class="field full">Enlace de Canva<input id="e_canva" type="url" maxlength="500" value="${esc(v.canva || "")}" placeholder="https://www.canva.com/design/…"></label>
         <p class="err full" id="f_err" hidden></p>
         <div class="mfoot full">${nuevo ? "" : `<span class="mfoot-izq"><button type="button" class="link danger-l" id="e_borrar">Eliminar</button></span>`}<button type="button" class="btn ghost" data-cerrar>Cancelar</button><button type="submit" class="btn primary terra">Guardar</button></div>
       </form>`);
     const oc = m.querySelector("#e_oc"), otra = () => m.querySelectorAll("[data-otra]").forEach(el => el.hidden = oc.value !== "otra");
-    oc.onchange = otra; otra();
+    oc.onchange = otra; otra(); activarEditores(m);
     const b = m.querySelector("#e_borrar");
     if (b) b.onclick = () => confirmar("Eliminar recurso", `Se borrará «${esc(x.titulo)}».`, "Eliminar", mot => guardar([{ coleccion: "extras", id: x.id, datos: null }], mot || "Eliminar recurso extra", "Recurso eliminado."), true);
     m.querySelector("#fe").onsubmit = e => {
@@ -383,7 +400,7 @@ export function crearMaterial(ctx){
       if (esOtra && !val("#e_ocn")) return fail("Escribe el nombre de la fecha especial.");
       if (canvaTxt && !enlace(canvaTxt)) return fail("El enlace de Canva no parece una dirección web.");
       const datos = { ...(x ? sinId(x) : { creadoEn: Date.now() }), ocasion: oc.value, nombreOcasion: esOtra ? val("#e_ocn") : "", fechaOcasion: esOtra ? val("#e_ocf") || null : null,
-        titulo, tipo: val("#e_tipo"), para: val("#e_para"), estado: val("#e_est"), descripcion: val("#e_desc"), canva: canvaTxt ? enlace(canvaTxt) : "" };
+        titulo, tipo: val("#e_tipo"), para: val("#e_para"), estado: val("#e_est"), descripcion: leerRico(m, "#e_desc"), canva: canvaTxt ? enlace(canvaTxt) : "", formato: "html" };
       const id = x ? x.id : nuevoId("extras", "ex");
       guardar([{ coleccion: "extras", id, nuevo, datos }, ...marcarIdea(idea, "extras", id)], nuevo ? "Nuevo recurso extra" : "Editar recurso extra", nuevo ? "Recurso guardado." : "Cambios guardados.");
     };
@@ -412,16 +429,17 @@ export function crearMaterial(ctx){
     const f = v.querySelector("#ideaForm");
     if (f) {
       const txt = f.querySelector("#idea_txt"), tipo = f.querySelector("#idea_tipo");
-      txt.oninput = () => { borrador = txt.value; };
+      activarEditores(f);
+      txt.oninput = () => { borrador = txt.innerHTML; };
       tipo.onchange = () => { borradorTipo = tipo.value; };
       txt.onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); f.requestSubmit(); } };
       f.onsubmit = async e => {
         e.preventDefault();
-        const texto = txt.value.trim();
+        const texto = limpiarHtml(txt.innerHTML);
         if (!texto) { txt.focus(); return; }
         const guardado = borrador;
         borrador = "";
-        await guardar([{ coleccion: "ideas", id: nuevoId("ideas", "id"), nuevo: true, datos: { texto, tipo: tipo.value, usada: false, usadaEn: null, creadoEn: Date.now() } }], "Nueva idea", "Idea apuntada.");
+        await guardar([{ coleccion: "ideas", id: nuevoId("ideas", "id"), nuevo: true, datos: { texto, formato: "html", tipo: tipo.value, usada: false, usadaEn: null, creadoEn: Date.now() } }], "Nueva idea", "Idea apuntada.");
         if (document.querySelector("#f_err:not([hidden])")) borrador = guardado;
       };
     }
