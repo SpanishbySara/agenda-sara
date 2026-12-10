@@ -7,7 +7,7 @@
 // Los textos largos (cultura, actividades, ideas, objetivo y notas de talleres, descripción
 // de los recursos y el banco de ideas) admiten formato; esos registros llevan formato: "html".
 
-import { textoPlano, limpiarHtml, textoAHtml, editorRico, barraFormato, cajaRica, prepararCaja, activarEditores } from "./editor.js?v=2026-12-10a";
+import { textoPlano, limpiarHtml, textoAHtml, editorRico, barraFormato, cajaRica, prepararCaja, activarEditores } from "./editor.js?v=2026-12-10b";
 
 /** Estructura del curso. Para añadir módulos o niveles basta con cambiar esta lista. */
 export const CURSOS = [
