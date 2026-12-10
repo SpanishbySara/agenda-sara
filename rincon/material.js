@@ -7,7 +7,7 @@
 // Los textos largos (cultura, actividades, ideas, objetivo y notas de talleres, descripción
 // de los recursos y el banco de ideas) admiten formato; esos registros llevan formato: "html".
 
-import { textoPlano, limpiarHtml, textoAHtml, editorRico, barraFormato, cajaRica, prepararCaja, activarEditores } from "./editor.js?v=2026-12-10f";
+import { textoPlano, limpiarHtml, textoAHtml, editorRico, barraFormato, cajaRica, prepararCaja, activarEditores } from "./editor.js?v=2026-12-10g";
 
 /** Estructura del curso. Para añadir módulos o niveles basta con cambiar esta lista. */
 export const CURSOS = [
@@ -449,7 +449,8 @@ export function crearMaterial(ctx){
     grupo: () => ({ title: "Creación de material", space: "mat", items: [
       ["mat-unidades", "Unidades didácticas", "book"], ["mat-talleres", "Talleres", "spark"], ["mat-mapa", "Mapa del curso", "map"],
       ["mat-ideas", "Banco de ideas", "bulb", (S.rincon.ideas || []).filter(i => !i.usada).length || ""], ["mat-extra", "Contenido extra", "gift"],
-      ["https://spanishbysara.github.io/recursos-interactivos-espanol/", "Recursos interactivos", "spark"]] }),
+      ["https://spanishbysara.github.io/recursos-interactivos-espanol/", "Recursos interactivos", "spark"],
+      ["https://spanishbysara.github.io/aprende-espanol-junior/", "Recursos interactivos (junior)", "spark"]] }),
     vistas: { "mat-unidades": vUnidades, "mat-talleres": vTalleres, "mat-mapa": vMapa, "mat-ideas": vIdeas, "mat-extra": vExtras },
     conectar
   };
