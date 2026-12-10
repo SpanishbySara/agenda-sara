@@ -3,7 +3,7 @@
 // Registro de las reuniones con alumnos: fecha, alumno, título, notas importantes
 // y conclusión. Guarda en rincon/principal/reuniones. No toca la agenda.
 
-import { RESALTADOS, textoPlano, limpiarHtml, editorRico, activarEditores } from "./editor.js?v=2026-12-10a";
+import { RESALTADOS, textoPlano, limpiarHtml, editorRico, activarEditores } from "./editor.js?v=2026-12-10b";
 
 const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 
