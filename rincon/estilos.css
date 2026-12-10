@@ -596,6 +596,26 @@ body.arrastrando, body.arrastrando *{cursor:grabbing!important;user-select:none!
 .dz-tarea label{display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-size:.84rem}
 .dz-tarea input{width:17px;height:17px;margin:1px 0 0;flex:none;accent-color:var(--burdeos);cursor:pointer}
 .dz-tarea.hecha > label > span{text-decoration:line-through;color:var(--muted)}
+.dz-resumen > header{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+.dz-r-barra{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:4px 0 10px}
+.dz-r-barra .dz-busca{max-width:260px}
+.dz-r-barra .link{margin-left:auto}
+.dz-r-chk{display:flex;gap:6px;align-items:center;font-size:.84rem;color:var(--muted);cursor:pointer}
+.dz-r-chk input{accent-color:var(--burdeos)}
+.dz-r-lista{display:flex;flex-direction:column;border:1px solid var(--line-soft);border-radius:10px;overflow:hidden}
+.dz-r-al + .dz-r-al{border-top:1px solid var(--line-soft)}
+.dz-r-al > summary{list-style:none;display:flex;gap:12px;align-items:center;padding:9px 14px;cursor:pointer;font-size:.9rem}
+.dz-r-al > summary::-webkit-details-marker{display:none}
+.dz-r-al > summary::before{content:"›";color:var(--muted);transition:transform .15s;display:inline-block;width:10px}
+.dz-r-al[open] > summary::before{transform:rotate(90deg)}
+.dz-r-al > summary:hover{background:color-mix(in srgb,var(--burdeos) 4%,transparent)}
+.dz-r-ult{color:var(--muted);font-size:.78rem}
+.dz-r-al .dz-badges{margin-left:auto;display:flex;gap:6px}
+.badge.ok{background:color-mix(in srgb,var(--muted) 14%,transparent);color:var(--muted)}
+.dz-r-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;padding:4px 14px 14px 36px}
+.dz-r-col h4{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
+.dz-r-avisos{list-style:none;margin:0;padding:0!important;display:flex;flex-direction:column;gap:5px;font-size:.84rem}
+.dz-r-f{display:inline-block;min-width:44px;color:var(--muted);font-size:.76rem;font-variant-numeric:tabular-nums}
 @media (max-width: 700px){
   .dz-body{padding-left:14px}
   .dz-res{grid-template-columns:minmax(0,1fr)}
