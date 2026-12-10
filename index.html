@@ -687,7 +687,7 @@ const DN = ["lunes","martes","miércoles","jueves","viernes","sábado","domingo"
 const DN3 = ["lun","mar","mié","jue","vie","sáb","dom"];
 const MN = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const LSKEY = "agenda-ele-v1";
-const APP_VERSION = "10-dic-a"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
+const APP_VERSION = "10-dic-b"; // se ve en el menú del móvil: sirve para saber si el navegador tiene la versión nueva
 
 /* ---------- utils ---------- */
 const $ = s => document.querySelector(s);
@@ -873,28 +873,30 @@ function renderUrgent(){
     setTimeout(() => Store.del(b.dataset.ur), 350);
   });
 }
-/* ---------- recuadro «Clases pendientes de añadir»: lista general; al tocar el círculo, el alumno se borra ---------- */
+/* ---------- recuadro «Clases pendientes de añadir»: una lista por semana; al tocar el círculo, el alumno se borra ---------- */
 function renderPendClasses(){
   const el = $("#pendClasses");
   if (state.view !== "semana") { el.hidden = true; return; }
   el.hidden = false;
-  const list = [...Store.items.values()].filter(i => i.kind === "pendclass").sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const wk = key(startOfWeek(state.cursor));
+  const weekOf = i => i.week || key(startOfWeek(new Date(i.createdAt || Date.now())));
+  const list = [...Store.items.values()].filter(i => i.kind === "pendclass" && weekOf(i) === wk).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   const prevText = el.querySelector("#pcText")?.value || "";
   const hadFocus = document.activeElement && document.activeElement.id === "pcText";
   el.innerHTML = `
-    <div class="sh"><div><div class="eyebrow">Por añadir a la agenda</div><h2>Clases pendientes</h2></div>${list.length ? `<span class="eyebrow">${list.length} ${list.length === 1 ? "alumno" : "alumnos"}</span>` : ""}</div>
+    <div class="sh"><div><div class="eyebrow">Semana ${isoWeek(startOfWeek(state.cursor))} · por añadir</div><h2>Clases pendientes</h2></div>${list.length ? `<span class="eyebrow">${list.length} ${list.length === 1 ? "alumno" : "alumnos"}</span>` : ""}</div>
     <form class="pc-add" id="pcForm" autocomplete="off">
       <input id="pcText" placeholder="Nombre del alumno…" aria-label="Alumno pendiente de añadir" maxlength="120">
       <button class="btn primary sm" type="submit">Añadir</button>
     </form>
     ${list.length ? `<ul class="pc-list">${list.map(u => `<li class="pc-item"><button type="button" class="ur-tick" data-pc="${esc(u.id)}" aria-label="Ya añadida: ${esc(u.text)}"></button><span>${esc(u.text)}</span></li>`).join("")}</ul>
     <p class="empty pc-hint">Cuando metas su clase, toca el círculo y desaparece.</p>`
-      : `<p class="empty">No te falta ninguna clase por meter.</p>`}`;
+      : `<p class="empty">No te falta ninguna clase por meter esta semana.</p>`}`;
   const inp = el.querySelector("#pcText"); inp.value = prevText; if (hadFocus) inp.focus();
   el.querySelector("#pcForm").onsubmit = e => {
     e.preventDefault(); const text = inp.value.trim(); if (!text) { inp.focus(); return; }
     inp.value = "";
-    Store.put({ id: uid("p"), kind: "pendclass", text, createdAt: Date.now() });
+    Store.put({ id: uid("p"), kind: "pendclass", text, week: wk, createdAt: Date.now() });
     el.querySelector("#pcText")?.focus();
   };
   el.querySelectorAll("[data-pc]").forEach(b => b.onclick = () => {
