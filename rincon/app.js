@@ -1,9 +1,9 @@
 // Mi rincón de profe · interfaz
-export const VERSION = "2026-12-10e";
-import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-10e";
-import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-10e";
-import { crearMaterial } from "./material.js?v=2026-12-10e";
-import { crearReuniones } from "./reuniones.js?v=2026-12-10e";
+export const VERSION = "2026-12-10f";
+import { calcular, factura, eventosValidos, academiaDeEvento, participantes, aliasId, esPasada, duracion, dayKey, mins, ESTADOS_CLASE } from "./calculo.js?v=2026-12-10f";
+import { proponer, puntuarPareja, puntuarGrupo, claveGrupo, textoHuecos } from "./matching.js?v=2026-12-10f";
+import { crearMaterial } from "./material.js?v=2026-12-10f";
+import { crearReuniones } from "./reuniones.js?v=2026-12-10f";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 let D = null;   // módulo de datos (Firebase); no se carga en modo demostración
@@ -340,6 +340,12 @@ const dzNorm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g,
 function dzAcademia(e){
   if (e.academiaId) return e.academiaId;
   const al = S.rincon.alumnos || [], claves = [e.usuarioZoom, e.alumno].map(dzNorm).filter(Boolean);
+  /* Workshop («Alex - Joe», «Inés y Danielle»): se busca cada alumno por separado. */
+  const partes = [...dzLista(e.alumnos), ...String(e.alumno || "").split(/\s+(?:-|y|&)\s+/)].map(dzNorm).filter(Boolean);
+  if (partes.length > 1) {
+    const acs = [...new Set(al.filter(a => partes.includes(dzNorm(a.nombre)) || partes.includes(dzNorm(nombreCompleto(a)))).map(a => a.academiaId))];
+    if (acs.length === 1) return acs[0];
+  }
   let m = al.filter(a => claves.includes(dzNorm(nombreCompleto(a))));
   if (!m.length) m = al.filter(a => aliasDe(a.id).some(z => claves.includes(dzNorm(z.texto))));
   if (!m.length) { const pila = claves.map(c => c.split(" ")[0]); m = al.filter(a => pila.includes(dzNorm(a.nombre))); }
@@ -481,8 +487,9 @@ function vDiario(){
   if (DZ.estado === "error") return cab + (DZ.error === "clave" ? formClave("La clave guardada no abre el diario. Pega la clave correcta.") : `<p class="empty">No se ha podido cargar el diario. Revisa tu conexión y recarga la página.</p>`);
   if (DZ.estado !== "ok") return cab + `<p class="empty">Cargando el diario…</p>`;
   const hoy = dzIso(new Date());
-  const todasDZ = DZ.entradas, L = todasDZ.filter(e => pasaFiltro(dzAcademia(e))).sort((a, b) => (a.fecha + (a.hora || "")).localeCompare(b.fecha + (b.hora || "")));
-  const sinAc = acEf() !== "todas" ? todasDZ.filter(e => !dzAcademia(e)).length : 0;
+  /* El diario sale solo del calendario de Irene: lo que no se asocia a ninguna ficha cuenta como Irene. */
+  const todasDZ = DZ.entradas, L = todasDZ.filter(e => pasaFiltro(dzAcademia(e) || "spanish-with-irene")).sort((a, b) => (a.fecha + (a.hora || "")).localeCompare(b.fecha + (b.hora || "")));
+  const sinAc = 0;
   if (!dzFecha) { const pas = L.filter(e => e.fecha <= hoy); dzFecha = pas.length ? pas[pas.length - 1].fecha : hoy; }
   const sem = dzModo === "semana", ini = sem ? dzLunes(dzFecha) : dzMesIni(dzFecha), fin = sem ? dzSumar(ini, 6) : dzMesFin(ini);
   const etiqueta = sem ? `Semana del ${fechaCorta(ini)} al ${fechaCorta(dzSumar(ini, 4))}` : dzMesNombre(ini);
@@ -2982,7 +2989,7 @@ $("#loginForm").onsubmit = async ev => {
 async function arrancar(){
   render();
   if (DEMO) {
-    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-10e");
+    const { agendaDemo, materialDemo } = await import("./demo.js?v=2026-12-10f");
     // Guardado de prueba: solo en memoria, se pierde al recargar.
     D = {
       nuevoId: (c, p) => p + "_" + Math.random().toString(36).slice(2, 12),
@@ -3002,7 +3009,7 @@ async function arrancar(){
     S.agenda = agendaDemo(); invalidar(); render(); return;
   }
   try {
-    D = await import("./datos.js?v=2026-12-10e");
+    D = await import("./datos.js?v=2026-12-10f");
     await D.iniciar();
   } catch (e) {
     $("#boot").textContent = "No se pudo conectar. Revisa tu conexión a internet y recarga la página.";
